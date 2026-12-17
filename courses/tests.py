@@ -15,6 +15,7 @@ from attendance.models import AttendanceRecord
 
 from .models import (
     Course,
+    CourseCertificate,
     CourseCompletion,
     CourseEnrolment,
     CourseModule,
@@ -214,8 +215,67 @@ class CourseWorkflowAndModificationsTests(TestCase):
         for url in [
             reverse("dashboard:admin"),
             reverse("courses:admin_payments"),
+            reverse("courses:admin_certificates"),
             reverse("courses:progress_overview"),
             reverse("courses:manage_questions", args=[self.course_dsa.pk, self.course_dsa.modules.first().pk]),
         ]:
             resp = self.client.get(url)
             self.assertEqual(resp.status_code, 200, url)
+
+    def test_course_completion_certificate_download_and_security(self):
+        """Verify all 5 Course Completion Certificate requirements."""
+        self.client.force_login(self.student_user)
+
+        # 1. Student CANNOT download certificate before completing CF-DSA-101 (50% done)
+        incomplete_url = reverse("courses:download_certificate", args=[self.course_dsa.pk])
+        self.assertEqual(self.client.get(incomplete_url).status_code, 403)
+        # Button should NOT appear on learn page for incomplete course
+        learn_incomplete = self.client.get(reverse("courses:learn", args=[self.course_dsa.pk]))
+        self.assertNotContains(learn_incomplete, "Download Certificate")
+
+        # 2. Completed course (CF-PY-100) shows Download Certificate on My Courses & Learn page
+        my_courses_resp = self.client.get(reverse("courses:my_courses"))
+        self.assertContains(my_courses_resp, "Download Certificate")
+        learn_complete = self.client.get(reverse("courses:learn", args=[self.course_py.pk]))
+        self.assertContains(learn_complete, "Download Certificate")
+
+        # 3. Download PDF & verify required content + actual completion date
+        dl_url = reverse("courses:download_certificate", args=[self.course_py.pk])
+        pdf_resp = self.client.get(dl_url)
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertEqual(pdf_resp["Content-Type"], "application/pdf")
+        pdf_bytes = pdf_resp.content
+        self.assertTrue(pdf_bytes.startswith(b"%PDF-1.4"))
+
+        cert = CourseCertificate.objects.get(student=self.student, course=self.course_py)
+        expected_date = timezone.localtime(cert.completion.completed_at).strftime("%d %B %Y")
+        for expected_text in [
+            b"XYZ COLLEGE OF ENGINEERING",
+            b"CERTIFICATE OF COMPLETION",
+            self.student.full_name.encode("latin-1"),
+            self.student.usn.encode("latin-1"),
+            self.course_py.title.encode("latin-1"),
+            expected_date.encode("latin-1"),
+            cert.certificate_id.encode("latin-1"),
+            b"Course Coordinator",
+            b"Dummy Signature",
+        ]:
+            self.assertIn(expected_text, pdf_bytes)
+
+        # 4. Repeated downloads do NOT create duplicate certificates
+        self.client.get(dl_url)
+        self.assertEqual(CourseCertificate.objects.filter(student=self.student, course=self.course_py).count(), 1)
+
+        # 5. Another student CANNOT download CF22CS01's certificate (403)
+        self.client.force_login(self.student2_user)
+        other_resp = self.client.get(reverse("courses:download_certificate_by_id", args=[cert.pk]))
+        self.assertEqual(other_resp.status_code, 403)
+
+        # Admin CAN view and download completed-course certificates
+        self.client.force_login(self.admin)
+        admin_list = self.client.get(reverse("courses:admin_certificates"))
+        self.assertEqual(admin_list.status_code, 200)
+        self.assertContains(admin_list, cert.certificate_id)
+        admin_dl = self.client.get(reverse("courses:download_certificate_by_id", args=[cert.pk]))
+        self.assertEqual(admin_dl.status_code, 200)
+        self.assertEqual(admin_dl["Content-Type"], "application/pdf")

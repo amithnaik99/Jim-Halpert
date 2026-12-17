@@ -27,9 +27,14 @@
     </div>
 
     {% if enrolment.is_completed %}
-      <div class="alert alert-success shadow-sm mb-4">
-        <i class="bi bi-award-fill me-2"></i>
-        <strong>Course Automatically Completed!</strong> You passed every module assessment in {{ course.title }}.
+      <div class="alert alert-success shadow-sm mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <i class="bi bi-award-fill me-2"></i>
+          <strong>Course Automatically Completed!</strong> You passed every module assessment in {{ course.title }}.
+        </div>
+        <a href="{% url 'courses:download_certificate' course.pk %}" class="btn btn-sm btn-success">
+          <i class="bi bi-file-earmark-pdf me-1"></i> Download Certificate
+        </a>
       </div>
     {% endif %}
 

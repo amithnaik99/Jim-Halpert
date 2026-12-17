@@ -3,6 +3,7 @@ automatic course completion, and 7-day learning milestone evaluation."""
 
 import json
 import random
+import uuid
 from datetime import timedelta
 from decimal import Decimal
 
@@ -10,6 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import (
+    CourseCertificate,
     CourseCompletion,
     LearningMilestone,
     ModuleCompletion,
@@ -214,7 +216,27 @@ def evaluate_automatic_course_completion(enrolment):
             "average_score": avg_score,
         },
     )
+    get_or_create_certificate(completion)
     return completion
+
+
+def get_or_create_certificate(completion):
+    """Return the single CourseCertificate for a CourseCompletion, creating it once if missing."""
+    cert = CourseCertificate.objects.filter(student=completion.student, course=completion.course).first()
+    if cert is not None:
+        return cert
+    year = completion.completed_at.year if completion.completed_at else timezone.now().year
+    cert_id = f"CF-CERT-{year}-{uuid.uuid4().hex[:8].upper()}"
+    cert, _ = CourseCertificate.objects.get_or_create(
+        student=completion.student,
+        course=completion.course,
+        defaults={
+            "completion": completion,
+            "certificate_id": cert_id,
+            "issued_at": completion.completed_at or timezone.now(),
+        },
+    )
+    return cert
 
 
 def evaluate_seven_day_milestone(enrolment):

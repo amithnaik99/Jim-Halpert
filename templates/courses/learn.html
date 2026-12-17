@@ -28,9 +28,14 @@
       </div>
       <div class="col-md-4 text-md-end">
         {% if is_completed %}
-          <span class="badge badge-success-soft px-3 py-2 fs-6">
-            <i class="bi bi-award-fill me-1"></i> COMPLETED{% if completed_at %} · {{ completed_at|date:"d M Y" }}{% endif %}
-          </span>
+          <div class="d-flex flex-wrap justify-content-md-end align-items-center gap-2">
+            <span class="badge badge-success-soft px-3 py-2">
+              <i class="bi bi-award-fill me-1"></i> COMPLETED{% if completed_at %} · {{ completed_at|date:"d M Y" }}{% endif %}
+            </span>
+            <a href="{% url 'courses:download_certificate' course.pk %}" class="btn btn-sm btn-success">
+              <i class="bi bi-file-earmark-pdf me-1"></i> Download Certificate
+            </a>
+          </div>
         {% else %}
           <span class="badge badge-soft px-3 py-2">{{ pending_count }} module(s) remaining</span>
         {% endif %}

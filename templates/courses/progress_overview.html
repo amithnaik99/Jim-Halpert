@@ -79,7 +79,20 @@
                 <span class="text-muted small">—</span>
               {% endif %}
             </td>
-            <td class="small text-muted">{% if r.completed_at %}{{ r.completed_at|date:"d M Y" }}{% else %}—{% endif %}</td>
+            <td class="small text-muted">
+              {% if r.completed_at %}
+                {{ r.completed_at|date:"d M Y" }}
+                {% if user.is_admin_staff and r.enrolment.course_completion.certificate %}
+                  <div>
+                    <a href="{% url 'courses:download_certificate_by_id' r.enrolment.course_completion.certificate.pk %}" class="small fw-semibold">
+                      <i class="bi bi-file-earmark-pdf"></i> Certificate
+                    </a>
+                  </div>
+                {% endif %}
+              {% else %}
+                —
+              {% endif %}
+            </td>
           </tr>
         {% empty %}
           <tr>

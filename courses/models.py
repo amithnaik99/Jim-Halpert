@@ -436,6 +436,28 @@ class CourseCompletion(models.Model):
         return f"{self.student.usn} completed {self.course.code} on {self.completed_at:%Y-%m-%d}"
 
 
+class CourseCertificate(models.Model):
+    """Single completion certificate record issued automatically upon course completion."""
+
+    completion = models.OneToOneField(CourseCompletion, on_delete=models.CASCADE, related_name="certificate")
+    student = models.ForeignKey("accounts.StudentProfile", on_delete=models.CASCADE, related_name="certificates")
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="certificates")
+    certificate_id = models.CharField(max_length=40, unique=True, db_index=True)
+    issued_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-issued_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["student", "course"],
+                name="unique_certificate_per_student_course",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.certificate_id} · {self.student.usn} · {self.course.code}"
+
+
 class LearningMilestone(models.Model):
     """Automatic 7-day learning consistency milestone ('Fast Starter' badge)."""
 

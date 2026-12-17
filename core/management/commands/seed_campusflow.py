@@ -61,7 +61,11 @@ from courses.models import (
     ModuleTestAttempt,
     ResourceType,
 )
-from courses.services import evaluate_automatic_course_completion, evaluate_seven_day_milestone
+from courses.services import (
+    evaluate_automatic_course_completion,
+    evaluate_seven_day_milestone,
+    get_or_create_certificate,
+)
 from fees.models import FeeRecord
 from hostel.models import HostelBuilding
 from notifications.models import Notification, NotificationAudience, NotificationCategory
@@ -1007,7 +1011,9 @@ class Command(BaseCommand):
                     )
 
             # Unlock material readiness on the next module for realism
-            evaluate_automatic_course_completion(enr)
+            comp = evaluate_automatic_course_completion(enr)
+            if comp:
+                get_or_create_certificate(comp)
             evaluate_seven_day_milestone(enr)
 
     def _seed_campusflow_notifications(self):

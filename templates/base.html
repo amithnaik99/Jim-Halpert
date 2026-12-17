@@ -68,6 +68,9 @@
         <a class="cf-nav-link {% if vn == 'courses:progress_overview' %}active{% endif %}" href="{% url 'courses:progress_overview' %}">
           <i class="bi bi-bar-chart-steps"></i><span class="cf-nav-label">Progress &amp; Milestones</span>
         </a>
+        <a class="cf-nav-link {% if vn == 'courses:admin_certificates' %}active{% endif %}" href="{% url 'courses:admin_certificates' %}">
+          <i class="bi bi-award"></i><span class="cf-nav-label">Certificates</span>
+        </a>
         <a class="cf-nav-link {% if vn == 'courses:catalogue' or vn == 'courses:detail' %}active{% endif %}" href="{% url 'courses:catalogue' %}">
           <i class="bi bi-compass"></i><span class="cf-nav-label">Course Catalogue</span>
         </a>

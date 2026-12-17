@@ -2,6 +2,7 @@ from django.contrib import admin
 
 from .models import (
     Course,
+    CourseCertificate,
     CourseCompletion,
     CourseEnrolment,
     CourseModule,
@@ -68,6 +69,12 @@ class ModuleTestAttemptAdmin(admin.ModelAdmin):
 @admin.register(CourseCompletion)
 class CourseCompletionAdmin(admin.ModelAdmin):
     list_display = ("student", "course", "average_score", "completed_at")
+
+
+@admin.register(CourseCertificate)
+class CourseCertificateAdmin(admin.ModelAdmin):
+    list_display = ("certificate_id", "student", "course", "issued_at")
+    search_fields = ("certificate_id", "student__usn", "student__full_name", "course__code")
 
 
 @admin.register(LearningMilestone)

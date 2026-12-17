@@ -9,6 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, Sum
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -16,6 +17,7 @@ from academics.models import Subject
 from accounts.decorators import admin_required, student_required, teacher_or_admin_required
 
 from . import services
+from .certificate_pdf import build_certificate_pdf
 from .forms import (
     CourseForm,
     CourseModuleForm,
@@ -26,6 +28,7 @@ from .forms import (
 from .models import (
     Course,
     CourseCategory,
+    CourseCertificate,
     CourseCompletion,
     CourseEnrolment,
     CourseModule,
@@ -825,7 +828,14 @@ def progress_overview(request):
     teacher = getattr(request.user, "teacher_profile", None)
 
     enrolments_qs = CourseEnrolment.objects.select_related(
-        "student", "student__programme", "student__semester", "course", "course__subject", "course_completion", "learning_milestone"
+        "student",
+        "student__programme",
+        "student__semester",
+        "course",
+        "course__subject",
+        "course_completion",
+        "course_completion__certificate",
+        "learning_milestone",
     ).prefetch_related("course__modules", "completions")
 
     courses_qs = Course.objects.all()
@@ -907,5 +917,110 @@ def admin_payments(request):
             "failed_count": failed_count,
             "status_choices": CoursePaymentStatus.choices,
             "selected_status": status_filter,
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Course Completion Certificate Download & Admin Certificate Registry
+# ---------------------------------------------------------------------------
+
+def _render_certificate_pdf_response(cert):
+    """Build a downloadable PDF HttpResponse from a CourseCertificate record."""
+    completion_date = cert.completion.completed_at or cert.issued_at
+    pdf_bytes = build_certificate_pdf(
+        college_name="XYZ College Of Engineering",
+        student_name=cert.student.full_name,
+        usn=cert.student.usn,
+        course_title=cert.course.title,
+        course_code=cert.course.code,
+        completion_date_str=timezone.localtime(completion_date).strftime("%d %B %Y"),
+        certificate_id=cert.certificate_id,
+    )
+    response = HttpResponse(pdf_bytes, content_type="application/pdf")
+    filename = f"CampusFlow_Certificate_{cert.student.usn}_{cert.course.code}.pdf"
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@login_required
+def download_certificate(request, pk):
+    """Download the PDF completion certificate for a completed course.
+
+    Rules enforced on backend:
+    - Students can only download their own certificates after completing the course.
+    - Fetches student name/USN, course title, and actual completion date from DB.
+    - Reuses the single CourseCertificate record (never creates duplicates).
+    """
+    course = get_object_or_404(Course, pk=pk)
+
+    if request.user.is_admin_staff and request.GET.get("student", "").isdigit():
+        from accounts.models import StudentProfile
+
+        student = get_object_or_404(StudentProfile, pk=int(request.GET["student"]))
+    else:
+        if not request.user.is_student:
+            raise PermissionDenied("Only enrolled students or administrators can download certificates.")
+        student = getattr(request.user, "student_profile", None)
+        if student is None:
+            raise PermissionDenied("Student profile required.")
+
+    enrolment = CourseEnrolment.objects.filter(student=student, course=course).first()
+    completion = CourseCompletion.objects.filter(student=student, course=course).first()
+    if enrolment is None or completion is None or not enrolment.is_completed:
+        raise PermissionDenied(
+            "You must complete all modules and pass all required assessments before downloading a certificate."
+        )
+
+    cert = services.get_or_create_certificate(completion)
+    return _render_certificate_pdf_response(cert)
+
+
+@login_required
+def download_certificate_by_id(request, cert_pk):
+    """Download a specific CourseCertificate by PK (strictly owner student or admin only)."""
+    cert = get_object_or_404(
+        CourseCertificate.objects.select_related("student", "course", "completion"),
+        pk=cert_pk,
+    )
+    if not request.user.is_admin_staff:
+        student = getattr(request.user, "student_profile", None)
+        if student is None or cert.student_id != student.id:
+            raise PermissionDenied("You are not authorized to download another student's certificate.")
+
+    return _render_certificate_pdf_response(cert)
+
+
+@admin_required
+def admin_certificates(request):
+    """Administrator registry of all issued course completion certificates."""
+    # Ensure any completed courses without a persisted certificate row get one deterministically
+    for comp in CourseCompletion.objects.select_related("student", "course").all():
+        services.get_or_create_certificate(comp)
+
+    query = request.GET.get("q", "").strip()
+    course_id = request.GET.get("course", "").strip()
+
+    certs = CourseCertificate.objects.select_related("student", "course", "completion").order_by("-issued_at")
+    if query:
+        certs = certs.filter(
+            Q(certificate_id__icontains=query)
+            | Q(student__usn__icontains=query)
+            | Q(student__full_name__icontains=query)
+            | Q(course__title__icontains=query)
+            | Q(course__code__icontains=query)
+        )
+    if course_id.isdigit():
+        certs = certs.filter(course_id=int(course_id))
+
+    return render(
+        request,
+        "courses/admin_certificates.html",
+        {
+            "certificates": certs,
+            "courses": Course.objects.order_by("title"),
+            "query": query,
+            "selected_course": course_id,
         },
     )
