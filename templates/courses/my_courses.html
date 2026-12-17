@@ -49,7 +49,9 @@
                 <span class="badge badge-warning-soft"><i class="bi bi-lightning-fill me-1"></i>Fast Starter</span>
               {% endif %}
             </div>
-            {% if item.is_completed %}
+            {% if not item.is_active %}
+              <span class="badge badge-danger-soft"><i class="bi bi-slash-circle me-1"></i>Access Revoked (Refunded)</span>
+            {% elif item.is_completed %}
               <span class="badge badge-success-soft"><i class="bi bi-award-fill me-1"></i>COMPLETED</span>
             {% else %}
               <span class="badge bg-light text-dark border">In Progress</span>
@@ -58,8 +60,8 @@
 
           <h2 class="h5 fw-bold mb-1">{{ item.course.title }}</h2>
           <div class="small text-muted mb-3">
-            Instructor: {{ item.course.instructor_name }}
-            {% if item.completed_at %} · Completed on {{ item.completed_at|date:"d M Y" }}{% endif %}
+            Instructor: {{ item.course.instructor_name }} · Enrolled: {{ item.enrolment.enrolled_at|date:"d M Y, H:i" }}
+            {% if item.completed_at %} · Completed: {{ item.completed_at|date:"d M Y" }}{% endif %}
           </div>
 
           <!-- Automatic Progress -->
@@ -111,14 +113,58 @@
             </div>
           </div>
 
+          <!-- 7-Day Refund Policy & Eligibility Status -->
+          {% if item.refund.is_paid_course %}
+            <div class="small rounded-3 p-2 border mb-3 {% if item.refund.status_key == 'eligible' %}bg-success-subtle border-success-subtle{% elif item.refund.status_key == 'refunded' %}bg-secondary-subtle border-secondary-subtle{% else %}bg-light{% endif %}">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
+                <span class="fw-semibold"><i class="bi bi-arrow-counterclockwise me-1"></i>7-Day Refund Policy</span>
+                <span class="badge {% if item.refund.status_key == 'eligible' %}text-bg-success{% elif item.refund.status_key == 'refunded' %}text-bg-secondary{% elif item.refund.status_key == 'already_requested' %}text-bg-warning{% else %}text-bg-light border text-dark{% endif %}">
+                  {{ item.refund.status_label }}
+                </span>
+              </div>
+              <div class="text-muted">
+                Payment: <strong>₹{{ item.refund.payment_amount }}</strong>
+                {% if item.refund.payment %}({{ item.refund.payment.get_payment_method_display }}){% endif %}
+                · Progress: <strong>{{ item.percentage }}%</strong>
+                · Refund Window: <strong>{{ item.refund.remaining_display }}</strong>
+              </div>
+              {% if item.refund.existing_refund %}
+                <div class="mt-1 text-muted">
+                  Refund ID: <code>{{ item.refund.existing_refund.refund_id }}</code>
+                  · Status: <strong>{{ item.refund.existing_refund.get_status_display }}</strong>
+                  {% if item.refund.existing_refund.gateway_refund_id %}
+                    · Gateway Ref: <code>{{ item.refund.existing_refund.gateway_refund_id }}</code>
+                  {% endif %}
+                  {% if item.refund.existing_refund.is_simulated %}
+                    <span class="badge bg-info-subtle text-info-emphasis ms-1">Simulated Demo</span>
+                  {% endif %}
+                </div>
+              {% endif %}
+            </div>
+          {% endif %}
+
           <div class="d-flex flex-wrap gap-2 pt-2 border-top">
-            <a href="{% url 'courses:learn' item.course.pk %}" class="btn btn-sm btn-cf flex-grow-1">
-              {% if item.is_completed %}Review Course{% else %}Continue Learning{% endif %}
-            </a>
-            {% if item.is_completed %}
-              <a href="{% url 'courses:download_certificate' item.course.pk %}" class="btn btn-sm btn-success flex-grow-1">
-                <i class="bi bi-file-earmark-pdf me-1"></i>Download Certificate
+            {% if item.is_active %}
+              <a href="{% url 'courses:learn' item.course.pk %}" class="btn btn-sm btn-cf flex-grow-1">
+                {% if item.is_completed %}Review Course{% else %}Continue Learning{% endif %}
               </a>
+              {% if item.is_completed %}
+                <a href="{% url 'courses:download_certificate' item.course.pk %}" class="btn btn-sm btn-success flex-grow-1">
+                  <i class="bi bi-file-earmark-pdf me-1"></i>Download Certificate
+                </a>
+              {% endif %}
+              {% if item.refund.can_request %}
+                <a href="{% url 'courses:request_refund' item.course.pk %}" class="btn btn-sm btn-outline-danger">
+                  <i class="bi bi-arrow-counterclockwise me-1"></i>Request Refund
+                </a>
+              {% endif %}
+            {% else %}
+              <span class="btn btn-sm btn-outline-secondary disabled flex-grow-1">
+                <i class="bi bi-lock-fill me-1"></i>Course Access Revoked
+              </span>
+            {% endif %}
+            {% if item.refund.payment %}
+              <a href="{% url 'courses:payment_receipt' item.refund.payment.pk %}" class="btn btn-sm btn-outline-secondary">Receipt</a>
             {% endif %}
             <a href="{% url 'courses:detail' item.course.pk %}" class="btn btn-sm btn-outline-secondary">Details</a>
           </div>

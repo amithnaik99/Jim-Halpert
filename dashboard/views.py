@@ -21,7 +21,16 @@ from attendance.services import (
     teacher_assigned_classes,
     teacher_assigned_subjects,
 )
-from courses.models import Course, CourseCompletion, CourseEnrolment, CoursePayment, CoursePaymentStatus, LearningMilestone
+from courses.models import (
+    Course,
+    CourseCompletion,
+    CourseEnrolment,
+    CoursePayment,
+    CoursePaymentStatus,
+    CourseRefundRequest,
+    CourseRefundStatus,
+    LearningMilestone,
+)
 from courses.services import get_module_access_map, get_seven_day_status
 from documents.models import DocumentStatus, DocumentSubmission
 from fees.models import FeeRecord, PaymentStatus, PaymentTransaction
@@ -53,7 +62,7 @@ def student_dashboard(request):
     today_schedule = get_student_today_schedule(student, today)
 
     enrolments = list(
-        CourseEnrolment.objects.filter(student=student)
+        CourseEnrolment.objects.filter(student=student, is_active=True)
         .select_related("course", "course__instructor", "course_completion", "learning_milestone")
         .prefetch_related("course__modules", "completions")
     )
@@ -189,7 +198,7 @@ def admin_dashboard(request):
     total_teachers = TeacherProfile.objects.count()
     total_subjects = Subject.objects.filter(is_active=True).count()
     total_courses = Course.objects.filter(is_published=True).count()
-    total_enrolments = CourseEnrolment.objects.count()
+    total_enrolments = CourseEnrolment.objects.filter(is_active=True).count()
 
     all_sessions = list(AttendanceSession.objects.all())
     total_sessions = len(all_sessions)
@@ -206,9 +215,9 @@ def admin_dashboard(request):
     shortage_student_count = len({r["student"].id for r in shortage_rows})
 
     all_enrolments = list(
-        CourseEnrolment.objects.select_related("course_completion", "learning_milestone").prefetch_related(
-            "course__modules", "completions"
-        )
+        CourseEnrolment.objects.filter(is_active=True)
+        .select_related("course_completion", "learning_milestone")
+        .prefetch_related("course__modules", "completions")
     )
     completed_courses_count = CourseCompletion.objects.count()
     fast_starters_count = LearningMilestone.objects.count()

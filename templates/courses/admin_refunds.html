@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}7-Day Course Refund Management{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">Course Refund Management</h1>
+    <div class="text-muted small">
+      Monitor 7-day refund requests, gateway responses, and audit history.
+      {% if is_mock_mode %}<span class="badge bg-info-subtle text-info-emphasis ms-1">Demo Simulator Active</span>{% else %}<span class="badge bg-success-subtle text-success-emphasis ms-1">Razorpay Production Mode</span>{% endif %}
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'courses:admin_payments' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-credit-card me-1"></i> Payments</a>
+    <a href="{% url 'courses:manage' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Manage Courses</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Total Refund Requests</div>
+      <div class="stat-value">{{ total_requests }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Refunded Completed</div>
+      <div class="stat-value text-success">{{ refunded_count }} <span class="fs-6 fw-normal text-muted">(₹{{ refunded_amount }})</span></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Pending / Processing</div>
+      <div class="stat-value text-warning">{{ pending_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Gateway Failed</div>
+      <div class="stat-value text-danger">{{ failed_count }}</div>
+    </div>
+  </div>
+</div>
+
+<form method="get" class="card card-body mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold">Search</label>
+      <input type="text" name="q" value="{{ query }}" class="form-control form-control-sm" placeholder="Refund ID, Student USN/Name, Course Code, Payment ID...">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Refund Status</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All Statuses</option>
+        {% for val, label in status_choices %}
+          <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-sm btn-navy">Filter</button>
+    </div>
+    <div class="col-md-2 d-grid">
+      <a href="{% url 'courses:admin_refunds' %}" class="btn btn-sm btn-outline-secondary">Reset</a>
+    </div>
+  </div>
+</form>
+
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-arrow-counterclockwise text-danger me-1"></i> Refund Requests</span>
+    <span class="small text-muted">Status updates require verified gateway confirmation</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th>Refund ID</th>
+          <th>Student</th>
+          <th>Course</th>
+          <th>Paid</th>
+          <th>Enrolled</th>
+          <th>Progress</th>
+          <th>Requested</th>
+          <th>Original Payment ID</th>
+          <th>Status &amp; Gateway</th>
+          <th class="text-end">Gateway Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in refunds %}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{ r.refund_id }}</div>
+              {% if r.gateway_refund_id %}
+                <div class="text-muted" style="font-size:0.75rem;">GW: {{ r.gateway_refund_id }}</div>
+              {% endif %}
+            </td>
+            <td><strong>{{ r.student.usn }}</strong><br><span class="text-muted">{{ r.student.full_name }}</span></td>
+            <td><span class="badge badge-navyish">{{ r.course.code }}</span><br><span class="text-muted">{{ r.course.title|truncatechars:28 }}</span></td>
+            <td class="fw-bold">₹{{ r.amount }}<br><span class="fw-normal text-muted">{{ r.payment.get_payment_method_display }}</span></td>
+            <td class="text-muted">{{ r.enrolment.enrolled_at|date:"d M Y, H:i" }}</td>
+            <td><span class="badge badge-soft">{{ r.progress_at_request }}%</span></td>
+            <td class="text-muted">{{ r.requested_at|date:"d M Y, H:i" }}</td>
+            <td><code>{{ r.payment.transaction_id }}</code></td>
+            <td>
+              {% if r.status == 'refunded' %}
+                <span class="badge badge-success-soft">Refunded</span>
+              {% elif r.status == 'failed' %}
+                <span class="badge badge-danger-soft">Failed</span>
+              {% else %}
+                <span class="badge badge-warning-soft">{{ r.get_status_display }}</span>
+              {% endif %}
+              {% if r.is_simulated %}
+                <div class="text-muted" style="font-size:0.72rem;">Simulated Demo</div>
+              {% endif %}
+              {% if r.gateway_response_message %}
+                <div class="text-muted text-truncate" style="max-width:190px; font-size:0.72rem;" title="{{ r.gateway_response_message }}">{{ r.gateway_response_message }}</div>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              {% if r.status != 'refunded' %}
+                <form method="post" action="{% url 'courses:admin_refund_retry' r.pk %}" class="d-inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-cf-outline">
+                    {% if r.status == 'failed' %}
+                      <i class="bi bi-arrow-repeat me-1"></i>Retry Gateway
+                    {% else %}
+                      <i class="bi bi-cloud-check me-1"></i>Verify Gateway
+                    {% endif %}
+                  </button>
+                </form>
+              {% else %}
+                <span class="text-muted">Access Revoked</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="10" class="text-center text-muted py-4">No course refund requests recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Immutable Refund Audit Trail -->
+<div class="card">
+  <div class="card-header"><i class="bi bi-shield-check text-primary me-1"></i> Refund Audit Log (Immutable)</div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Refund ID</th>
+          <th>Student · Course</th>
+          <th>Action</th>
+          <th>Transition</th>
+          <th>Actor</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in recent_audit_logs %}
+          <tr>
+            <td class="text-muted text-nowrap">{{ log.created_at|date:"d M Y, H:i:s" }}</td>
+            <td><code>{{ log.refund_request.refund_id }}</code></td>
+            <td>{{ log.refund_request.student.usn }} · {{ log.refund_request.course.code }}</td>
+            <td><span class="badge badge-navyish">{{ log.action }}</span></td>
+            <td>{% if log.previous_status %}{{ log.previous_status }} → {% endif %}<strong>{{ log.new_status }}</strong></td>
+            <td>{% if log.actor %}{{ log.actor.username }}{% else %}System / Gateway{% endif %}</td>
+            <td class="text-muted">{{ log.details }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No refund audit entries yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -105,6 +105,8 @@
           <span>
             {% if card.is_enrolled %}
               <span class="badge badge-success-soft">Enrolled ({{ card.progress }}%)</span>
+            {% elif card.is_revoked %}
+              <span class="badge badge-danger-soft">Refunded / Revoked</span>
             {% else %}
               {{ c.module_total }} modules · {{ c.availability_label }}
             {% endif %}
@@ -116,6 +118,8 @@
           {% if user.is_student %}
             {% if card.is_enrolled %}
               <a href="{% url 'courses:learn' c.pk %}" class="btn btn-sm btn-cf flex-grow-1">Continue ({{ card.progress }}%)</a>
+            {% elif card.is_revoked %}
+              <a href="{% url 'courses:my_courses' %}" class="btn btn-sm btn-outline-secondary flex-grow-1">Refunded</a>
             {% elif c.is_available_for_enrolment %}
               {% if c.is_paid %}
                 <a href="{% url 'courses:checkout' c.pk %}" class="btn btn-sm btn-cf flex-grow-1">Enrol · {{ c.price_display }}</a>

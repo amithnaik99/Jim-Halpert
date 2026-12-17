@@ -30,7 +30,7 @@ def notification_list(request):
             Notification.objects.filter(
                 is_published=True,
                 audience__in=[NotificationAudience.ALL, NotificationAudience.TEACHERS],
-            )
+            ).filter(target_user__isnull=True)
         )
     else:
         notifications = list(Notification.objects.filter(is_published=True))

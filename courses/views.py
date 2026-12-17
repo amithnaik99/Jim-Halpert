@@ -4,14 +4,17 @@ Strict Module Assessments, Automatic Course Completion & 7-Day Milestones (PS 14
 import json
 import uuid
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, Sum
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 
 from academics.models import Subject
 from accounts.decorators import admin_required, student_required, teacher_or_admin_required
@@ -21,6 +24,7 @@ from .certificate_pdf import build_certificate_pdf
 from .forms import (
     CourseForm,
     CourseModuleForm,
+    CourseRefundRequestForm,
     ModuleQuestionForm,
     ModuleResourceForm,
     SimulatedCheckoutForm,
@@ -34,6 +38,9 @@ from .models import (
     CourseModule,
     CoursePayment,
     CoursePaymentStatus,
+    CourseRefundAuditLog,
+    CourseRefundRequest,
+    CourseRefundStatus,
     DifficultyLevel,
     LearningMilestone,
     ModuleCompletion,
@@ -41,6 +48,7 @@ from .models import (
     ModuleResource,
     ModuleTestAttempt,
 )
+from .refund_gateway import RefundGatewayError, RefundGatewayResult, get_refund_gateway
 
 
 def _check_course_manage_permission(request, course):
@@ -96,7 +104,7 @@ def catalogue(request):
     relevant_course_ids = set()
 
     if student is not None:
-        for enr in CourseEnrolment.objects.filter(student=student).select_related("course_completion").prefetch_related("completions"):
+        for enr in CourseEnrolment.objects.filter(student=student).select_related("course_completion", "refund_request").prefetch_related("completions"):
             enrolled_map[enr.course_id] = enr
 
         student_subj_ids = list(student.subjects.values_list("id", flat=True))
@@ -118,7 +126,8 @@ def catalogue(request):
             {
                 "course": c,
                 "enrolment": enrolment,
-                "is_enrolled": enrolment is not None,
+                "is_enrolled": enrolment is not None and enrolment.is_active,
+                "is_revoked": enrolment is not None and not enrolment.is_active,
                 "is_relevant": c.id in relevant_course_ids,
                 "progress": enrolment.completion_percentage if enrolment else 0,
             }
@@ -160,7 +169,11 @@ def course_detail(request, pk):
     completed_module_ids = set()
 
     if student is not None:
-        enrolment = CourseEnrolment.objects.filter(student=student, course=course).select_related("course_completion").first()
+        enrolment = (
+            CourseEnrolment.objects.filter(student=student, course=course)
+            .select_related("course_completion", "payment", "refund_request")
+            .first()
+        )
         if enrolment:
             completed_module_ids = set(enrolment.completions.filter(passed=True).values_list("module_id", flat=True))
 
@@ -199,7 +212,11 @@ def enrol(request, pk):
     if request.method != "POST":
         return redirect("courses:detail", pk=course.pk)
 
-    if CourseEnrolment.objects.filter(student=student, course=course).exists():
+    existing_enr = CourseEnrolment.objects.filter(student=student, course=course).first()
+    if existing_enr is not None:
+        if not existing_enr.is_active:
+            messages.warning(request, f"Your enrolment for {course.title} was refunded and access has been revoked.")
+            return redirect("courses:my_courses")
         messages.info(request, f"You are already enrolled in {course.title}.")
         return redirect("courses:learn", pk=course.pk)
 
@@ -229,7 +246,11 @@ def checkout(request, pk):
         messages.error(request, "Complete your student profile before enrolling in courses.")
         return redirect("dashboard:student")
 
-    if CourseEnrolment.objects.filter(student=student, course=course).exists():
+    existing_enr = CourseEnrolment.objects.filter(student=student, course=course).first()
+    if existing_enr is not None:
+        if not existing_enr.is_active:
+            messages.warning(request, f"Your enrolment for {course.title} was refunded and access has been revoked.")
+            return redirect("courses:my_courses")
         messages.info(request, f"You are already enrolled in {course.title}.")
         return redirect("courses:learn", pk=course.pk)
 
@@ -266,6 +287,7 @@ def checkout(request, pk):
                     payment_method=method,
                     status=CoursePaymentStatus.SUCCESS,
                     transaction_id=txn_id,
+                    gateway_provider=getattr(settings, "PAYMENT_PROVIDER", "mock"),
                     payment_note=note,
                     paid_at=timezone.now(),
                 )
@@ -340,7 +362,15 @@ def my_courses(request):
 
     enrolments = list(
         CourseEnrolment.objects.filter(student=student)
-        .select_related("course", "course__instructor", "course__subject", "course_completion", "learning_milestone")
+        .select_related(
+            "course",
+            "course__instructor",
+            "course__subject",
+            "payment",
+            "refund_request",
+            "course_completion",
+            "learning_milestone",
+        )
         .prefetch_related("course__modules", "completions")
     )
 
@@ -357,27 +387,32 @@ def my_courses(request):
         pending_mods = [m for m in mods if m.id not in passed_ids]
         pct = enr.completion_percentage
         is_done = enr.is_completed
-        if is_done:
+        if is_done and enr.is_active:
             completed_courses += 1
         milestone_info = services.get_seven_day_status(enr)
-        if milestone_info["awarded"]:
+        if milestone_info["awarded"] and enr.is_active:
             milestones_count += 1
-        total_modules_done += len(completed_mods)
-        total_modules_all += len(mods)
+        if enr.is_active:
+            total_modules_done += len(completed_mods)
+            total_modules_all += len(mods)
+        refund_info = services.evaluate_refund_eligibility(enr)
 
         items.append(
             {
                 "enrolment": enr,
                 "course": enr.course,
+                "is_active": enr.is_active,
+                "revoked_at": enr.revoked_at,
                 "total_modules": len(mods),
                 "completed_count": len(completed_mods),
                 "pending_count": len(pending_mods),
                 "completed_modules": completed_mods,
                 "pending_modules": pending_mods,
                 "percentage": pct,
-                "is_completed": is_done,
+                "is_completed": is_done and enr.is_active,
                 "completed_at": enr.completed_at,
                 "milestone": milestone_info,
+                "refund": refund_info,
             }
         )
 
@@ -411,6 +446,8 @@ def learn(request, pk):
     if enrolment is None:
         messages.warning(request, "Please enrol in this course to access module learning.")
         return redirect("courses:detail", pk=course.pk)
+    if not enrolment.is_active:
+        raise PermissionDenied("Your access to this course has been revoked following a processed refund.")
 
     module_rows = services.get_module_access_map(enrolment)
     total_count = len(module_rows)
@@ -448,6 +485,8 @@ def module_detail(request, pk, module_pk):
 
     course = get_object_or_404(Course, pk=pk)
     enrolment = get_object_or_404(CourseEnrolment, student=student, course=course)
+    if not enrolment.is_active:
+        raise PermissionDenied("Your access to this course has been revoked following a processed refund.")
     module = get_object_or_404(CourseModule.objects.prefetch_related("resources", "questions"), pk=module_pk, course=course)
 
     if not services.is_module_unlocked(enrolment, module):
@@ -488,6 +527,8 @@ def complete_material(request, pk, module_pk):
 
     course = get_object_or_404(Course, pk=pk)
     enrolment = get_object_or_404(CourseEnrolment, student=student, course=course)
+    if not enrolment.is_active:
+        raise PermissionDenied("Your access to this course has been revoked following a processed refund.")
     module = get_object_or_404(CourseModule, pk=module_pk, course=course)
 
     if not services.is_module_unlocked(enrolment, module):
@@ -507,6 +548,8 @@ def module_test(request, pk, module_pk):
 
     course = get_object_or_404(Course, pk=pk)
     enrolment = get_object_or_404(CourseEnrolment, student=student, course=course)
+    if not enrolment.is_active:
+        raise PermissionDenied("Your access to this course has been revoked following a processed refund.")
     module = get_object_or_404(CourseModule, pk=module_pk, course=course)
 
     # Strict backend enforcement: unlocked AND material completed
@@ -576,6 +619,8 @@ def attempt_result(request, pk, module_pk, attempt_pk):
     student = getattr(request.user, "student_profile", None)
     course = get_object_or_404(Course, pk=pk)
     enrolment = get_object_or_404(CourseEnrolment, student=student, course=course)
+    if not enrolment.is_active:
+        raise PermissionDenied("Your access to this course has been revoked following a processed refund.")
     module = get_object_or_404(CourseModule, pk=module_pk, course=course)
     attempt = get_object_or_404(ModuleTestAttempt, pk=attempt_pk, enrolment=enrolment, module=module)
 
@@ -968,9 +1013,9 @@ def download_certificate(request, pk):
 
     enrolment = CourseEnrolment.objects.filter(student=student, course=course).first()
     completion = CourseCompletion.objects.filter(student=student, course=course).first()
-    if enrolment is None or completion is None or not enrolment.is_completed:
+    if enrolment is None or not enrolment.is_active or completion is None or not enrolment.is_completed:
         raise PermissionDenied(
-            "You must complete all modules and pass all required assessments before downloading a certificate."
+            "You must hold an active enrolment and pass all required assessments before downloading a certificate."
         )
 
     cert = services.get_or_create_certificate(completion)
@@ -988,6 +1033,8 @@ def download_certificate_by_id(request, cert_pk):
         student = getattr(request.user, "student_profile", None)
         if student is None or cert.student_id != student.id:
             raise PermissionDenied("You are not authorized to download another student's certificate.")
+        if not cert.completion.enrolment.is_active:
+            raise PermissionDenied("Your access to this course has been revoked following a processed refund.")
 
     return _render_certificate_pdf_response(cert)
 
@@ -1024,3 +1071,218 @@ def admin_certificates(request):
             "selected_course": course_id,
         },
     )
+
+
+# ---------------------------------------------------------------------------
+# 7-Day Course Refund System (Student, Admin & Gateway Webhook)
+# ---------------------------------------------------------------------------
+
+@student_required
+def request_refund(request, pk):
+    """Display refund confirmation & process 7-day refund back to original payment source."""
+    student = getattr(request.user, "student_profile", None)
+    if student is None:
+        return render(request, "dashboard/student_no_profile.html")
+
+    course = get_object_or_404(Course, pk=pk)
+    enrolment = (
+        CourseEnrolment.objects.filter(student=student, course=course)
+        .select_related("payment", "refund_request", "course")
+        .first()
+    )
+    if enrolment is None:
+        raise PermissionDenied("You can only request a refund for your own enrolled course.")
+
+    eligibility = services.evaluate_refund_eligibility(enrolment)
+    if not eligibility["eligible"]:
+        messages.error(request, f"Refund unavailable: {eligibility['status_label']}")
+        return redirect("courses:my_courses")
+
+    is_mock_mode = (getattr(settings, "PAYMENT_PROVIDER", "mock") or "mock").strip().lower() != "razorpay"
+    form = CourseRefundRequestForm(request.POST or None)
+
+    if request.method == "POST" and form.is_valid():
+        simulate_outcome = request.POST.get("simulate_outcome", "processed") if is_mock_mode else "processed"
+        try:
+            refund_req = services.submit_course_refund_request(
+                enrolment,
+                reason=form.cleaned_data["reason"],
+                actor=request.user,
+                simulate_outcome=simulate_outcome,
+            )
+        except (services.RefundValidationError, RefundGatewayError) as exc:
+            messages.error(request, str(exc))
+            return redirect("courses:my_courses")
+
+        if refund_req.status == CourseRefundStatus.REFUNDED:
+            sim_tag = " (Simulated Demo Refund — no real money transferred)" if refund_req.is_simulated else ""
+            messages.success(
+                request,
+                f"Refund {refund_req.refund_id} confirmed{sim_tag}. ₹{refund_req.amount} will return to your original "
+                f"{refund_req.payment.get_payment_method_display()} source ({refund_req.payment.transaction_id}). "
+                f"Your access to {course.title} has been revoked.",
+            )
+        elif refund_req.status == CourseRefundStatus.FAILED:
+            messages.error(
+                request,
+                f"Refund request {refund_req.refund_id} failed at payment gateway ({refund_req.gateway_response_message}). "
+                f"Your course access remains active pending retry or admin review.",
+            )
+        else:
+            messages.info(
+                request,
+                f"Refund request {refund_req.refund_id} submitted and awaiting gateway confirmation "
+                f"(Ref: {refund_req.gateway_refund_id}). Access remains active until confirmed.",
+            )
+        return redirect("courses:my_courses")
+
+    return render(
+        request,
+        "courses/request_refund.html",
+        {
+            "course": course,
+            "enrolment": enrolment,
+            "payment": eligibility["payment"],
+            "eligibility": eligibility,
+            "form": form,
+            "is_mock_mode": is_mock_mode,
+        },
+    )
+
+
+@admin_required
+def admin_refunds(request):
+    """Administrator Refund Management dashboard & immutable audit history."""
+    status_filter = request.GET.get("status", "").strip()
+    query = request.GET.get("q", "").strip()
+
+    refunds_qs = (
+        CourseRefundRequest.objects.select_related("student", "course", "payment", "enrolment")
+        .prefetch_related("audit_logs__actor")
+        .order_by("-requested_at")
+    )
+    if status_filter in {c[0] for c in CourseRefundStatus.choices}:
+        refunds_qs = refunds_qs.filter(status=status_filter)
+    if query:
+        refunds_qs = refunds_qs.filter(
+            Q(refund_id__icontains=query)
+            | Q(gateway_refund_id__icontains=query)
+            | Q(payment__transaction_id__icontains=query)
+            | Q(student__usn__icontains=query)
+            | Q(student__full_name__icontains=query)
+            | Q(course__code__icontains=query)
+            | Q(course__title__icontains=query)
+        )
+
+    total_requests = CourseRefundRequest.objects.count()
+    refunded_count = CourseRefundRequest.objects.filter(status=CourseRefundStatus.REFUNDED).count()
+    refunded_amount = CourseRefundRequest.objects.filter(status=CourseRefundStatus.REFUNDED).aggregate(s=Sum("amount"))[
+        "s"
+    ] or 0
+    pending_count = CourseRefundRequest.objects.filter(
+        status__in=[CourseRefundStatus.PENDING, CourseRefundStatus.PROCESSING]
+    ).count()
+    failed_count = CourseRefundRequest.objects.filter(status=CourseRefundStatus.FAILED).count()
+
+    recent_audit_logs = CourseRefundAuditLog.objects.select_related(
+        "refund_request", "refund_request__student", "refund_request__course", "actor"
+    )[:50]
+
+    return render(
+        request,
+        "courses/admin_refunds.html",
+        {
+            "refunds": refunds_qs[:200],
+            "status_choices": CourseRefundStatus.choices,
+            "selected_status": status_filter,
+            "query": query,
+            "total_requests": total_requests,
+            "refunded_count": refunded_count,
+            "refunded_amount": refunded_amount,
+            "pending_count": pending_count,
+            "failed_count": failed_count,
+            "recent_audit_logs": recent_audit_logs,
+            "is_mock_mode": (getattr(settings, "PAYMENT_PROVIDER", "mock") or "mock").strip().lower() != "razorpay",
+        },
+    )
+
+
+@admin_required
+@require_POST
+def admin_refund_retry(request, refund_pk):
+    """Authorised gateway retry or status sync (never overrides status without gateway verification)."""
+    refund_req = get_object_or_404(
+        CourseRefundRequest.objects.select_related("payment", "enrolment", "course", "student"),
+        pk=refund_pk,
+    )
+    is_mock_mode = (getattr(settings, "PAYMENT_PROVIDER", "mock") or "mock").strip().lower() != "razorpay"
+    simulate_outcome = request.POST.get("simulate_outcome", "processed") if is_mock_mode else "processed"
+
+    try:
+        updated = services.retry_or_sync_refund(
+            refund_req,
+            actor=request.user,
+            simulate_outcome=simulate_outcome,
+        )
+    except (services.RefundValidationError, RefundGatewayError) as exc:
+        messages.error(request, str(exc))
+        return redirect("courses:admin_refunds")
+
+    if updated.status == CourseRefundStatus.REFUNDED:
+        messages.success(request, f"Gateway confirmed refund {updated.refund_id}. Course access revoked.")
+    elif updated.status == CourseRefundStatus.FAILED:
+        messages.error(request, f"Gateway retry failed for {updated.refund_id}: {updated.gateway_response_message}")
+    else:
+        messages.info(request, f"Gateway status for {updated.refund_id} is {updated.get_status_display()}.")
+    return redirect("courses:admin_refunds")
+
+
+@csrf_exempt
+@require_POST
+def refund_webhook(request):
+    """Verified payment gateway webhook endpoint (e.g. Razorpay refund.processed / refund.failed)."""
+    gateway = get_refund_gateway()
+    signature = request.META.get("HTTP_X_RAZORPAY_SIGNATURE", "")
+    if not gateway.verify_webhook_signature(request.body, signature):
+        return JsonResponse({"error": "Invalid webhook signature."}, status=403)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({"error": "Invalid JSON payload."}, status=400)
+
+    event = (payload.get("event") or "").strip().lower()
+    entity = (payload.get("payload") or {}).get("refund", {}).get("entity", {})
+    gw_refund_id = (entity.get("id") or "").strip()
+    internal_refund_id = ((entity.get("notes") or {}).get("refund_id") or "").strip()
+
+    refund_req = None
+    if gw_refund_id:
+        refund_req = CourseRefundRequest.objects.filter(gateway_refund_id=gw_refund_id).first()
+    if refund_req is None and internal_refund_id:
+        refund_req = CourseRefundRequest.objects.filter(refund_id=internal_refund_id).first()
+
+    if refund_req is None:
+        return JsonResponse({"error": "Matching refund request not found."}, status=404)
+
+    raw_status = (entity.get("status") or "").strip().lower()
+    if event == "refund.processed" or raw_status == "processed":
+        normalized = "processed"
+        msg = f"Webhook confirmed refund {gw_refund_id or refund_req.refund_id} processed."
+    elif event == "refund.failed" or raw_status == "failed":
+        normalized = "failed"
+        msg = f"Webhook reported refund {gw_refund_id or refund_req.refund_id} failed."
+    else:
+        normalized = "pending"
+        msg = f"Webhook received ({event or raw_status or 'pending'})."
+
+    gw_result = RefundGatewayResult(
+        provider=gateway.name,
+        gateway_status=normalized,
+        gateway_refund_id=gw_refund_id or refund_req.gateway_refund_id,
+        message=msg,
+        is_simulated=gateway.is_simulated,
+        raw_payload=payload,
+    )
+    services.apply_gateway_refund_result(refund_req, gw_result, actor=None, source="WEBHOOK")
+    return JsonResponse({"ok": True, "refund_id": refund_req.refund_id, "status": refund_req.status})

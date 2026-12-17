@@ -17,6 +17,7 @@ urlpatterns = [
     # My Courses, Sequential Module Learning & Assessments (no manual completion URL)
     path("my/", views.my_courses, name="my_courses"),
     path("<int:pk>/learn/", views.learn, name="learn"),
+    path("<int:pk>/refund/", views.request_refund, name="request_refund"),
     path("<int:pk>/certificate/", views.download_certificate, name="download_certificate"),
     path("certificates/<int:cert_pk>/download/", views.download_certificate_by_id, name="download_certificate_by_id"),
     path("<int:pk>/modules/<int:module_pk>/", views.module_detail, name="module_detail"),
@@ -37,5 +38,8 @@ urlpatterns = [
     path("manage/<int:pk>/resources/<int:resource_pk>/delete/", views.delete_resource, name="delete_resource"),
     path("manage/progress/", views.progress_overview, name="progress_overview"),
     path("manage/payments/", views.admin_payments, name="admin_payments"),
+    path("manage/refunds/", views.admin_refunds, name="admin_refunds"),
+    path("manage/refunds/<int:refund_pk>/retry/", views.admin_refund_retry, name="admin_refund_retry"),
     path("manage/certificates/", views.admin_certificates, name="admin_certificates"),
+    path("webhooks/refund/", views.refund_webhook, name="refund_webhook"),
 ]

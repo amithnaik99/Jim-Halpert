@@ -113,22 +113,30 @@
 
         {% if user.is_student %}
           {% if enrolment %}
-            <div class="alert alert-success small mb-3">
-              <i class="bi bi-check-circle-fill me-1"></i>
-              {% if enrolment.is_completed %}
-                <strong>Course Completed!</strong> ({{ enrolment.completed_at|date:"d M Y" }})
-              {% else %}
-                Enrolled · Progress: <strong>{{ enrolment.completion_percentage }}%</strong>
-              {% endif %}
-            </div>
-            <div class="d-grid gap-2">
-              <a href="{% url 'courses:learn' course.pk %}" class="btn btn-cf w-100"><i class="bi bi-play-circle me-1"></i> Open Course Workspace</a>
-              {% if enrolment.is_completed %}
-                <a href="{% url 'courses:download_certificate' course.pk %}" class="btn btn-success w-100">
-                  <i class="bi bi-file-earmark-pdf me-1"></i> Download Certificate (PDF)
-                </a>
-              {% endif %}
-            </div>
+            {% if not enrolment.is_active %}
+              <div class="alert alert-danger small mb-3">
+                <i class="bi bi-slash-circle-fill me-1"></i>
+                <strong>Course Access Revoked</strong> (7-Day Refund Processed). Historical payment &amp; progress records remain preserved.
+              </div>
+              <a href="{% url 'courses:my_courses' %}" class="btn btn-outline-secondary w-100">View Status in My Courses</a>
+            {% else %}
+              <div class="alert alert-success small mb-3">
+                <i class="bi bi-check-circle-fill me-1"></i>
+                {% if enrolment.is_completed %}
+                  <strong>Course Completed!</strong> ({{ enrolment.completed_at|date:"d M Y" }})
+                {% else %}
+                  Enrolled · Progress: <strong>{{ enrolment.completion_percentage }}%</strong>
+                {% endif %}
+              </div>
+              <div class="d-grid gap-2">
+                <a href="{% url 'courses:learn' course.pk %}" class="btn btn-cf w-100"><i class="bi bi-play-circle me-1"></i> Open Course Workspace</a>
+                {% if enrolment.is_completed %}
+                  <a href="{% url 'courses:download_certificate' course.pk %}" class="btn btn-success w-100">
+                    <i class="bi bi-file-earmark-pdf me-1"></i> Download Certificate (PDF)
+                  </a>
+                {% endif %}
+              </div>
+            {% endif %}
           {% elif course.is_available_for_enrolment %}
             <p class="small text-muted mb-3">
               Modules unlock sequentially as you complete study materials and pass each module's assessment test.

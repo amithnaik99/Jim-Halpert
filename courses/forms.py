@@ -145,3 +145,29 @@ class SimulatedCheckoutForm(forms.Form):
             attrs={"class": "form-control", "placeholder": "e.g. Demo UPI / Test Bank (do not enter real details)"}
         ),
     )
+
+
+class CourseRefundRequestForm(forms.Form):
+    """Student confirmation form for requesting a 7-day refund back to original payment source.
+
+    Note: Deliberately provides NO fields for progress, bank account, or UPI ID — progress is
+    calculated server-side and refunds strictly return to the original CoursePayment source.
+    """
+
+    reason = forms.CharField(
+        required=False,
+        max_length=500,
+        label="Reason for Refund (Optional)",
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control",
+                "rows": 3,
+                "placeholder": "Optional feedback on why you are requesting a refund...",
+            }
+        ),
+    )
+    confirm_revoke = forms.BooleanField(
+        required=True,
+        label="I understand that requesting a refund will cancel my access to this course once the refund is successfully processed.",
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )

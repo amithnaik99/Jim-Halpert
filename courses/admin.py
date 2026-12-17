@@ -7,6 +7,8 @@ from .models import (
     CourseEnrolment,
     CourseModule,
     CoursePayment,
+    CourseRefundAuditLog,
+    CourseRefundRequest,
     LearningMilestone,
     ModuleCompletion,
     ModuleQuestion,
@@ -80,3 +82,41 @@ class CourseCertificateAdmin(admin.ModelAdmin):
 @admin.register(LearningMilestone)
 class LearningMilestoneAdmin(admin.ModelAdmin):
     list_display = ("badge_name", "student", "course", "progress_at_award", "awarded_at")
+
+
+@admin.register(CourseRefundRequest)
+class CourseRefundRequestAdmin(admin.ModelAdmin):
+    list_display = (
+        "refund_id",
+        "student",
+        "course",
+        "amount",
+        "progress_at_request",
+        "status",
+        "gateway_provider",
+        "gateway_refund_id",
+        "requested_at",
+    )
+    list_filter = ("status", "gateway_provider", "is_simulated")
+    search_fields = ("refund_id", "gateway_refund_id", "student__usn", "course__code", "payment__transaction_id")
+    readonly_fields = (
+        "enrolment",
+        "student",
+        "course",
+        "payment",
+        "refund_id",
+        "gateway_provider",
+        "gateway_refund_id",
+        "status",
+        "progress_at_request",
+        "amount",
+        "requested_at",
+        "processed_at",
+    )
+
+
+@admin.register(CourseRefundAuditLog)
+class CourseRefundAuditLogAdmin(admin.ModelAdmin):
+    list_display = ("refund_request", "action", "previous_status", "new_status", "actor", "created_at")
+    list_filter = ("action", "new_status")
+    readonly_fields = ("refund_request", "action", "previous_status", "new_status", "actor", "details", "created_at")

@@ -3,6 +3,7 @@
 import json
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -130,7 +131,7 @@ class Course(models.Model):
 
     @property
     def enrolled_count(self):
-        return self.enrolments.count()
+        return self.enrolments.filter(is_active=True).count()
 
     @property
     def seats_remaining(self):
@@ -272,6 +273,12 @@ class CoursePayment(models.Model):
         max_length=20, choices=CoursePaymentStatus.choices, default=CoursePaymentStatus.PENDING
     )
     transaction_id = models.CharField(max_length=50, unique=True, db_index=True)
+    gateway_provider = models.CharField(max_length=20, default="mock")
+    gateway_payment_id = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="External gateway payment ID (e.g. Razorpay pay_xxx) in production mode.",
+    )
     payment_note = models.CharField(
         max_length=120,
         blank=True,
@@ -300,6 +307,12 @@ class CourseEnrolment(models.Model):
         CoursePayment, on_delete=models.SET_NULL, null=True, blank=True, related_name="enrolment"
     )
     enrolled_at = models.DateTimeField(default=timezone.now)
+    is_active = models.BooleanField(
+        default=True,
+        help_text="Set to False when a 7-day refund succeeds to revoke course access while preserving records.",
+    )
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_reason = models.CharField(max_length=200, blank=True)
 
     class Meta:
         ordering = ["-enrolled_at"]
@@ -473,3 +486,76 @@ class LearningMilestone(models.Model):
 
     def __str__(self):
         return f"{self.badge_name}: {self.student.usn} - {self.course.code} ({self.progress_at_award}%)"
+
+
+class CourseRefundStatus(models.TextChoices):
+    PENDING = "pending", "Pending Gateway Confirmation"
+    PROCESSING = "processing", "Processing"
+    REFUNDED = "refunded", "Refunded"
+    FAILED = "failed", "Failed"
+
+
+class CourseRefundRequest(models.Model):
+    """7-Day Course Refund request bound strictly 1:1 to a paid CourseEnrolment.
+
+    Never deletes historical CoursePayment or CourseCompletion/ModuleCompletion records.
+    Refunds go strictly back to the original CoursePayment source transaction.
+    """
+
+    enrolment = models.OneToOneField(
+        CourseEnrolment, on_delete=models.CASCADE, related_name="refund_request"
+    )
+    student = models.ForeignKey(
+        "accounts.StudentProfile", on_delete=models.CASCADE, related_name="course_refunds"
+    )
+    course = models.ForeignKey(
+        Course, on_delete=models.CASCADE, related_name="refund_requests"
+    )
+    payment = models.ForeignKey(
+        CoursePayment, on_delete=models.PROTECT, related_name="refund_requests"
+    )
+    refund_id = models.CharField(max_length=50, unique=True, db_index=True)
+    gateway_provider = models.CharField(max_length=20, default="mock")
+    gateway_refund_id = models.CharField(max_length=80, blank=True, db_index=True)
+    is_simulated = models.BooleanField(default=True)
+    amount = models.DecimalField(max_digits=8, decimal_places=2)
+    progress_at_request = models.PositiveSmallIntegerField(default=0)
+    reason = models.TextField(blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=CourseRefundStatus.choices,
+        default=CourseRefundStatus.PENDING,
+    )
+    gateway_response_message = models.CharField(max_length=255, blank=True)
+    gateway_payload_json = models.TextField(blank=True, default="{}")
+    requested_at = models.DateTimeField(default=timezone.now)
+    processed_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-requested_at"]
+
+    def __str__(self):
+        return f"{self.refund_id} · {self.student.usn} · {self.course.code} ({self.status})"
+
+
+class CourseRefundAuditLog(models.Model):
+    """Immutable audit log of refund requests, gateway calls, webhooks, and status changes."""
+
+    refund_request = models.ForeignKey(
+        CourseRefundRequest, on_delete=models.CASCADE, related_name="audit_logs"
+    )
+    action = models.CharField(max_length=60)
+    previous_status = models.CharField(max_length=20, blank=True)
+    new_status = models.CharField(max_length=20, blank=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    details = models.TextField(blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.refund_request.refund_id} | {self.action} ({self.previous_status}->{self.new_status})"

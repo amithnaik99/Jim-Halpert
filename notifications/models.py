@@ -45,6 +45,14 @@ class Notification(models.Model):
     section = models.ForeignKey(
         "academics.Section", on_delete=models.SET_NULL, null=True, blank=True, related_name="notifications"
     )
+    target_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="targeted_notifications",
+        help_text="Optional single recipient (e.g. refund result alert).",
+    )
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="notifications_created"
@@ -72,6 +80,8 @@ class Notification(models.Model):
         if self.semester_id and student.semester_id != self.semester_id:
             return False
         if self.section_id and student.section_id != self.section_id:
+            return False
+        if self.target_user_id and student.user_id != self.target_user_id:
             return False
         return True
 

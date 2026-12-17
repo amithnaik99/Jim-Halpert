@@ -226,6 +226,7 @@ ANONYMOUS_COMPLAINT_URL = os.environ.get(
 PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "mock")
 RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
 RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "")
+RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "")
 
 # Optional SMS integration (disabled by default, no paid provider required).
 SMS_ENABLED = _env_bool("SMS_ENABLED", False)
