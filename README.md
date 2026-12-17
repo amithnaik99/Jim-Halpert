@@ -1,31 +1,24 @@
-# NHCE Digital Campus
+# CampusFlow — Smart Academic & Learning Management Platform
 
-A complete, responsive College Management Web Application built for
-**NEW HORIZON COLLEGE OF ENGINEERING (NHCE)**, Bengaluru — an autonomous
-engineering college affiliated to Visvesvaraya Technological University (VTU).
-
-The application unifies student management, teacher tools, academic resources,
-campus navigation, fee payments, hostel management, document tracking and
-communication into a single mobile-first platform with role-based access for
-**Students, Teachers and Administrators**.
+A unified, role-based EdTech platform built for **XYZ College Of Engineering**, integrating academic operations (**PS 19A – Attendance & Timetable**) with self-paced skill learning (**PS 14A – Course Catalogue & Enrolment**) in a single Django + SQLite web application.
 
 ---
 
-## 1. Tech stack
+## 1. Tech Stack
 
-| Layer          | Technology                                              |
-| -------------- | ------------------------------------------------------- |
-| Backend        | Python 3.11 + Django 5.2                                |
-| Frontend       | HTML5, CSS3, JavaScript, Bootstrap 5, Bootstrap Icons    |
-| Database       | SQLite (default) — switchable to PostgreSQL via env vars |
-| Auth           | Django authentication with custom role-based User model  |
-| Charts         | Chart.js (administrator analytics dashboard)             |
-| QR codes       | `qrcode` + Pillow (campus locations, digital student ID) |
-| Payments       | Pluggable gateway — offline-safe **mock** provider by default; Razorpay test-mode stub included |
+| Layer | Technology |
+| --- | --- |
+| Backend | Python 3.11 + Django 5.2 |
+| Frontend | HTML5, CSS3, Vanilla JavaScript, Bootstrap 5, Bootstrap Icons |
+| Database | SQLite (`db.sqlite3` default) — configurable for PostgreSQL via env vars |
+| Auth & RBAC | Custom role-based `User` model (`student`, `teacher`, `admin`) |
+| Charts | Chart.js (student attendance visualizations & admin analytics) |
+| Certificates & QR | Pure-Python A4 PDF certificate generator (`courses/certificate_pdf.py`), `qrcode` + Pillow |
+| Payments & Refunds | Pluggable gateway (`mock` simulator default; Razorpay API + HMAC webhook support) |
 
 ---
 
-## 2. Quick start (local development)
+## 2. Quick Start (Local Development)
 
 ```bash
 # 1. Create and activate a virtual environment
@@ -39,19 +32,16 @@ pip install -r requirements.txt
 # 3. Apply database migrations
 python manage.py migrate
 
-# 4. Load the NHCE programme catalogue and demo data
-python manage.py seed_nhce
+# 4. Seed CampusFlow (XYZ College Of Engineering) demo data
+python manage.py seed_campusflow
 
-# 5. Run the development server
+# 5. Start the development server
 python manage.py runserver
 ```
 
 Open <http://127.0.0.1:8000/>.
 
-### Optional: create a superuser
-
-`seed_nhce` already creates a demo administrator. To create your own Django
-admin account as well:
+### Optional: Create an Additional Superuser
 
 ```bash
 python manage.py createsuperuser
@@ -59,181 +49,125 @@ python manage.py createsuperuser
 
 ---
 
-## 3. Demo logins
+## 3. Demo & Database Login Credentials
 
-Created by `python manage.py seed_nhce`:
+All accounts verified in `db.sqlite3` (seeded by `seed_campusflow` and student records):
 
-| Role          | Username     | Password        | Notes                                             |
-| ------------- | ------------ | --------------- | ------------------------------------------------- |
-| Administrator | `admin`      | `NHCEDemo@123`  | Full system access + Django admin at `/django-admin/` |
-| Teacher       | `T1001`      | `NHCEDemo@123`  | Assigned to CSE / AI&ML semester-3 subjects       |
-| Student       | `1NH22CS900` | `12345`         | Forces a password change on first login           |
-| Student       | `1NH22AI901` | `12345`         | Forces a password change on first login           |
+### Administrator
+| Username | Name | Role | Password | Notes |
+| --- | --- | --- | --- | --- |
+| `admin` | NHCE Administrator | Admin (`is_superuser=True`) | `CampusFlow@123` | Full platform + `/django-admin/` access |
 
-**Student credentials:** username = **USN**, default password = **12345**.
-Accounts are created **only** through the administrator's CSV import, and every
-student must change the default password on first login.
+### Faculty
+| Username | Name | Role | Password | Notes |
+| --- | --- | --- | --- | --- |
+| `T1001` | Dr. Kavitha Rao | Teacher | `CampusFlow@123` | CSE HOD & assigned subjects/courses |
+| `T1002` | Prof. Arvind Kulkarni | Teacher | `CampusFlow@123` | AIML HOD & assigned subjects/courses |
+| `T1003` | Dr. Meenakshi Iyer | Teacher | `CampusFlow@123` | ECE HOD & assigned subjects/courses |
+
+### Students
+| Username | Name | Role | Password | Notes |
+| --- | --- | --- | --- | --- |
+| `CF22CS01` | Rohan Verma | Student | `CampusFlow@123` | CampusFlow demo student (CSE Sem 3 Sec A) |
+| `CF22CS02` | Ananya Reddy | Student | `CampusFlow@123` | CampusFlow demo student (CSE Sem 3 Sec A) |
+| `CF22AI01` | Kabir Menon | Student | `CampusFlow@123` | CampusFlow demo student (AIML Sem 3 Sec A) |
+| `1XY22CS900` | Aarav Sharma | Student | `12345` | Forces password change on first login |
+| `1XY22AI901` | Diya Nair | Student | `12345` | Forces password change on first login |
+| `1NH22AI901` | Diya Nair | Student | `12345` | Forces password change on first login |
+| `26MCA125-T` | Amith Naik | Student | `12345` | Forces password change on first login |
+| `1NH22CS900` | Aarav Sharma | Student | *Custom password* | Already changed from `12345`; reset via `/django-admin/` if needed |
 
 > Change all demo passwords before any real deployment.
 
 ---
 
-## 4. Roles and features
+## 4. Core Features
 
-### Student
-- Personal dashboard: name, USN, programme/branch, department, semester, section,
-  batch, subjects, assigned faculty, fee status, notifications and campus services.
-- Digital student ID with QR code.
-- Subject list, study materials, recorded classes and saved materials.
-- Practice tests (marks kept **separate** from official university results) and
-  document submission/review tracking.
-- Fees overview with online payment (UPI / debit / credit / net banking) and
-  downloadable receipts.
-- Hostel room browsing, applications and complaints.
-- Public campus navigation and the Get Help section.
-- Anonymous complaint redirect (no identifying information collected).
+### Attendance, Timetable & Medical Leave (PS 19A)
+- **Timetable Management:** Programme, semester, and section timetables with server-side faculty and classroom conflict checks.
+- **Faculty Attendance & 48-Hour Lock:** Assigned-subject attendance marking (`Present`, `Absent`, `On Duty`) without duplicate sessions; server-enforced 48-hour edit window after which sessions lock automatically.
+- **Immutable Attendance Audit Log:** Records initial markings and every modification with actor, timestamps, previous/new status, and reason.
+- **75% Shortage Alerts:** Automatic subject-wise percentage tracking and consecutive classes needed calculation; holidays are excluded from conducted class counts.
+- **Student Attendance Calendar:** Monthly interactive calendar (`Green` = Present / Approved Medical Leave, `Red` = Absent / Rejected Leave, `Black` = Pending / Under Review Leave, `Yellow` = Holiday) with per-day subject breakdown.
+- **Medical Leave & Approval System:** Students submit absence reasons and upload PDF/JPG/PNG certificates stored privately (`private_media/`, never public URLs). Faculty/HOD review and approve/reject with full audit history and admin-configurable submission deadlines & attendance policy.
 
-### Teacher
-- Dashboard with assigned subjects, submissions to review and material counts.
-- Upload study materials and recorded classes.
-- Create practice tests and review submissions for their own tests.
-- Review document submissions (status changes notify the student).
-- Publish targeted notifications (where permitted).
+### Course Catalogue, Assessments, Certificates & Refunds (PS 14A)
+- **Course Catalogue & Integrated LMS:** Searchable and filterable catalogue linked to academic subjects, programmes, and difficulty levels. Official attendance remains strictly separate from online course completion.
+- **Simulated Checkout Gateway:** Paid courses route through a demo checkout (UPI / Card / Net Banking) supporting simulated success, cancellation, and failure with unique transaction IDs and receipts (never collects real card/CVV/UPI PINs).
+- **Sequential Modules & Strict Assessments:** Next module unlocks only after completing learning material and passing the randomized, timed MCQ test (`80%` default pass mark, `3` attempts default). Direct URL access to locked modules returns `403`.
+- **Automatic Course Completion & 7-Day Milestone:** Passing all module tests automatically creates a `CourseCompletion` record and awards the **Fast Starter** badge if `>=20%` is completed within 7 days of enrolment.
+- **Course Completion Certificate (PDF):** Automatically generates a unique `CourseCertificate` upon completion and provides a **Download Certificate** button (`My Courses`, `Course Workspace`, `Course Details`, and Admin registry). Generates an A4-landscape PDF containing **XYZ College Of Engineering**, student name & USN from the database, course title, actual completion date, unique certificate ID, and a clearly labelled **Dummy Signature** (`Course Coordinator`).
+- **7-Day Course Refund System:** Paid enrolments reaching `>=20%` assessment-verified progress within 7 days of enrolment can submit a refund request within the same 7-day window back to the original payment source. Includes confirmation dialog, duplicate prevention, gateway webhook verification (`HMAC-SHA256`), immutable `CourseRefundAuditLog`, targeted student notifications, Admin Refund Management & Retry dashboard, and automatic course access revocation upon confirmed refund while preserving historical progress and payment records.
 
-### Administrator
-- Analytics dashboard with Chart.js (students, teachers, fees, hostel occupancy).
-- Import students from CSV (NHCE format) with preview, validation and reports.
-- Manage students, programmes, schemes, batches, semesters, sections and subjects.
-- Curriculum CSV import and syllabus upload.
-- Manage hostel buildings/rooms/applications/complaints.
-- Manage fees, record offline payments and view transactions.
-- Manage the campus directory and generate QR sheets.
-- Publish notifications targeted by programme/department/semester/section.
-- Edit NHCE branding and the Get Help office details.
+### Role-Based Dashboards
+- **Student Dashboard:** Clean, focused overview of today's timetable, overall attendance & shortage alerts, enrolled courses, progress, and upcoming tests.
+- **Faculty Dashboard:** Today's schedule, quick attendance marking, 48-hour edit history, medical leave reviews, managed courses, module/question bank authoring, and student progress analytics.
+- **Admin Dashboard:** Platform KPIs, Chart.js analytics, student/faculty/academic setup, timetable & holiday management, attendance shortage & lock reports, leave policy settings, simulated payments, refund management, and completion certificates.
 
 ---
 
-## 5. Student CSV import (NHCE format)
+## 5. CSV Imports (Students & Curriculum)
 
-Go to **Students → Import Students**. The three-step flow is
-**upload → preview/validate → confirm**, and it never assigns random data:
-every programme/department/scheme/batch/semester/section/subject combination is
-validated and invalid rows are reported with reasons.
-
-Expected columns:
-
-```
-USN, Full Name, Email, Phone Number, Programme, Programme Code, Department,
-Branch, Academic Scheme, Admission Batch, Academic Year, Semester, Section,
-Subject Codes, Total Fees, Paid Fees, Pending Fees, Guardian Name, Guardian Contact
-```
-
-- Download the template from within the app, or use the bundled
-  [`sample_students.csv`](sample_students.csv).
-- Multiple subject codes may be separated by `;`, `,` or `|`.
+- **Student Import (`Students → Import Students`):** 3-step upload → preview/validate → confirm flow using [`sample_students.csv`](sample_students.csv). Default imported student password: `12345` (mandatory password change on first login).
+- **Curriculum Import (`Academics → Curriculum CSV import`):** Imports subjects across programmes, departments, schemes, semesters, and batches (`code,name,programme_code,department_code,scheme_name,semester_number,credits,subject_type,batch_name`).
 
 ---
 
-## 6. Curriculum and academic data
+## 6. Environment Variables
 
-- The programme catalogue, schemes, batches, semesters and subjects are all
-  **data-driven** — administrators maintain them without touching source code.
-- Multiple academic schemes and admission batches can coexist; different batches
-  may follow different schemes.
-- Curriculum can be imported via CSV (**Academics → Curriculum CSV import**) with
-  columns: `code,name,programme_code,department_code,scheme_name,semester_number,credits,subject_type,batch_name`.
-- Students are **never** promoted automatically; an authorised administrator must
-  update the semester.
+Copy `.env.example` to `.env` if needed (all settings have safe development defaults):
 
-> **Note on seeded subjects:** `seed_nhce` creates clearly-labelled *illustrative*
-> first-year foundation subjects and a small branch set (matching the CSV template)
-> so the app is runnable immediately. Replace them with the verified NHCE curriculum
-> for each scheme and batch before enabling real admissions.
-
----
-
-## 7. Payments
-
-- Provider is selected by `PAYMENT_PROVIDER`. The default **`mock`** provider works
-  fully offline for demonstrations; success is decided **server-side only**.
-- To use Razorpay test mode, set `PAYMENT_PROVIDER=razorpay` and provide
-  `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` (test keys). Keys are read from the
-  environment and are never committed.
-- Administrators can record offline/counter payments, which are included in the
-  student's paid-fees total.
+| Variable | Purpose |
+| --- | --- |
+| `DJANGO_SECRET_KEY` | Django secret key (override in production) |
+| `DJANGO_DEBUG` | `True` / `False` |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated hostnames |
+| `POSTGRES_DB` | Optional PostgreSQL DB name (uses SQLite when empty) |
+| `DEFAULT_STUDENT_PASSWORD` | Default password for CSV-imported students (`12345`) |
+| `PAYMENT_PROVIDER` | `mock` (default demo simulator) or `razorpay` |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Razorpay API credentials (optional, production/test mode) |
+| `RAZORPAY_WEBHOOK_SECRET` | HMAC-SHA256 secret for verifying `/courses/webhooks/refund/` |
 
 ---
 
-## 8. Environment variables
+## 7. Security Highlights
 
-Copy `.env.example` to `.env` and edit as needed. All values have safe local
-defaults, so `.env` is optional in development. Key variables:
-
-| Variable                   | Purpose                                             |
-| -------------------------- | --------------------------------------------------- |
-| `DJANGO_SECRET_KEY`        | Secret key (set a long random value in production)  |
-| `DJANGO_DEBUG`             | `True`/`False`                                      |
-| `DJANGO_ALLOWED_HOSTS`     | Comma-separated hosts                               |
-| `POSTGRES_DB`              | Set to switch from SQLite to PostgreSQL             |
-| `DEFAULT_STUDENT_PASSWORD` | Default password for imported students (`12345`)    |
-| `ANONYMOUS_COMPLAINT_URL`  | External anonymous complaint URL                    |
-| `PAYMENT_PROVIDER`         | `mock` (default) or `razorpay`                      |
-| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Razorpay test keys (optional)          |
-| `SMS_ENABLED`              | Reserved for optional SMS notifications (off)       |
+- Role-based access decorators enforced on every backend route (`@student_required`, `@teacher_required`, `@admin_required`, `@teacher_or_admin_required`).
+- CSRF protection across all forms; private medical certificates served only through authenticated permission-checked views.
+- Server-side validation for 48-hour attendance locks, sequential module locking, timed test grading, refund eligibility (`20%` within 7 days), and gateway webhook HMAC signatures.
 
 ---
 
-## 9. Security
+## 8. Testing
 
-- Passwords are hashed by Django's authentication system (never stored in plain text).
-- Mandatory first-login password change is enforced by middleware until completed;
-  students are signed out after changing it.
-- Role-based access control via decorators; students only ever see their own data.
-- CSRF protection on all forms; secure-cookie and security headers enabled when
-  `DEBUG=False`.
-- Payment success is verified server-side; uploaded files are validated.
-- Secrets are read from environment variables and are not committed.
-
----
-
-## 10. Deployment notes
-
-1. Set real environment variables (`DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`,
-   `DJANGO_ALLOWED_HOSTS`, and `POSTGRES_*` if using PostgreSQL).
-2. `python manage.py migrate` and `python manage.py collectstatic`.
-3. Serve with a production WSGI/ASGI server (e.g. Gunicorn + Nginx); WhiteNoise is
-   included for static file serving.
-4. Configure media storage and backups for the database.
-
----
-
-## 11. Testing
-
-End-to-end workflow tests (seed → CSV import → account creation → first login →
-password change → dashboard) live in `core/tests.py`:
+Run system checks and the full test suite (`32` tests across `core`, `attendance`, and `courses`):
 
 ```bash
-python manage.py test core
+python manage.py makemigrations --check --dry-run
+python manage.py check
+python manage.py test
 ```
 
 ---
 
-## 12. Project structure
+## 9. Project Structure
 
-```
-nhce_digital_campus/    Project settings, URLs, WSGI/ASGI
-core/                   Landing, campus navigation, Get Help, branding, seed command
-accounts/               Custom User, Student/Teacher profiles, auth, RBAC
+```text
+nhce_digital_campus/    Project settings, root URLs, WSGI/ASGI
+core/                   Landing, branding, campus directory/Get Help, seed_campusflow & seed_nhce
+accounts/               Custom User model, Student/Teacher profiles, RBAC, password middleware
 academics/              Departments, programmes, schemes, batches, semesters, subjects
-students/               NHCE-format CSV import, student pages, digital ID
-materials/              Study materials and recorded classes
+attendance/             Timetables, attendance marking, 48h lock, audit log, calendar, medical leaves
+courses/                Catalogue, checkout, modules/MCQs, milestones, PDF certificates, 7-day refunds
+students/               Student CSV import, profiles, digital QR ID
+materials/              Subject study materials and recorded classes
 assessments/            Practice tests and submissions
-documents/              Document upload and review tracking
-fees/                   Fee records, payments, receipts
-hostel/                 Buildings, rooms, applications, complaints
-campus/                 Campus directory and QR codes
-notifications/          Targeted announcements
-dashboard/              Role-based dashboards
-static/                 NHCE theme CSS and JavaScript
-templates/              Shared and per-app templates
+documents/              Student document submissions and verification
+fees/                   Institutional fee records, payments, receipts
+hostel/                 Hostel buildings, rooms, applications, complaints
+campus/                 Campus directory and QR sheets
+notifications/          Targeted announcements & personal refund notifications
+dashboard/              Role-based Student, Faculty, and Admin dashboards
+static/                 CampusFlow CSS and JavaScript
+templates/              Shared base layout and per-app Bootstrap 5 templates
 ```
