@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Manage Hostel{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">Hostel Management</h1>
+    <p class="text-muted mb-0">Review applications, complaints and rooms.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'hostel:building_create' %}" class="btn btn-nhce-outline"><i class="bi bi-house-add"></i> Add building</a>
+    <a href="{% url 'hostel:room_create' %}" class="btn btn-nhce"><i class="bi bi-plus-lg"></i> Add room</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="stat-card p-3"><div class="stat-label">Applications</div><div class="stat-value">{{ applications|length }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="stat-card p-3"><div class="stat-label">Pending</div><div class="stat-value text-warning">{{ pending_count }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="stat-card p-3"><div class="stat-label">Open complaints</div><div class="stat-value text-danger">{{ open_complaints }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="stat-card p-3"><div class="stat-label">Rooms</div><div class="stat-value">{{ rooms|length }}</div></div></div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header"><i class="bi bi-clipboard2-check"></i> Applications</div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>Student</th><th>Room</th><th>Status</th><th>Applied</th><th class="text-end">Decision</th></tr></thead>
+      <tbody>
+        {% for app in applications %}
+        <tr>
+          <td><span class="fw-semibold">{{ app.student.usn }}</span><div class="small text-muted">{{ app.student.full_name }}</div></td>
+          <td>{{ app.room.building.name }} · {{ app.room.room_number }}<div class="small text-muted">{{ app.room.beds_available }} bed(s) free</div></td>
+          <td>
+            {% if app.status == 'approved' %}<span class="badge text-bg-success">{{ app.get_status_display }}</span>
+            {% elif app.status == 'rejected' %}<span class="badge text-bg-danger">{{ app.get_status_display }}</span>
+            {% else %}<span class="badge text-bg-warning">{{ app.get_status_display }}</span>{% endif %}
+          </td>
+          <td class="text-muted small">{{ app.requested_at|date:"d M Y" }}</td>
+          <td class="text-end">
+            {% if app.status == 'pending' %}
+            <form method="post" action="{% url 'hostel:decide' app.pk %}" class="d-flex gap-1 justify-content-end">
+              {% csrf_token %}
+              <input type="text" name="remarks" class="form-control form-control-sm" placeholder="Remarks (optional)" style="max-width:160px;">
+              <button class="btn btn-sm btn-nhce" name="decision" value="approved">Approve</button>
+              <button class="btn btn-sm btn-outline-danger" name="decision" value="rejected">Reject</button>
+            </form>
+            {% else %}
+              <span class="text-muted small">{{ app.decided_at|date:"d M Y"|default:"—" }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-4">No hostel applications yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header"><i class="bi bi-exclamation-triangle"></i> Complaints</div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>Student</th><th>Subject</th><th>Building</th><th>Status</th><th class="text-end">Set status</th></tr></thead>
+      <tbody>
+        {% for complaint in complaints %}
+        <tr>
+          <td>{{ complaint.student.usn }}</td>
+          <td><span class="fw-semibold">{{ complaint.subject }}</span><div class="small text-muted">{{ complaint.description|truncatechars:80 }}</div></td>
+          <td class="text-muted small">{{ complaint.building.name|default:"—" }}</td>
+          <td>
+            {% if complaint.status == 'resolved' %}<span class="badge text-bg-success">{{ complaint.get_status_display }}</span>
+            {% elif complaint.status == 'in_progress' %}<span class="badge text-bg-info">{{ complaint.get_status_display }}</span>
+            {% else %}<span class="badge text-bg-warning">{{ complaint.get_status_display }}</span>{% endif %}
+          </td>
+          <td class="text-end">
+            <form method="post" action="{% url 'hostel:resolve_complaint' complaint.pk %}" class="d-flex gap-1 justify-content-end">
+              {% csrf_token %}
+              <select name="status" class="form-select form-select-sm" style="max-width:150px;">
+                <option value="open" {% if complaint.status == 'open' %}selected{% endif %}>Open</option>
+                <option value="in_progress" {% if complaint.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+                <option value="resolved" {% if complaint.status == 'resolved' %}selected{% endif %}>Resolved</option>
+              </select>
+              <button class="btn btn-sm btn-navy">Save</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-4">No complaints on record.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><i class="bi bi-door-open"></i> Rooms</div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>Building</th><th>Room</th><th>Type</th><th>Beds</th><th>Rent / year</th><th>Availability</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for room in rooms %}
+        <tr>
+          <td>{{ room.building.name }}</td>
+          <td class="fw-semibold">{{ room.room_number }}</td>
+          <td>{{ room.get_room_type_display }}</td>
+          <td>{{ room.occupied_beds }}/{{ room.total_beds }} <span class="text-muted small">({{ room.beds_available }} free)</span></td>
+          <td>₹{{ room.rent_per_year }}</td>
+          <td>{% if room.is_available %}<span class="badge text-bg-success">Available</span>{% else %}<span class="badge text-bg-secondary">Unavailable</span>{% endif %}</td>
+          <td class="text-end">
+            <form method="post" action="{% url 'hostel:room_toggle' room.pk %}" class="d-inline">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-nhce-outline">{% if room.is_available %}Mark unavailable{% else %}Mark available{% endif %}</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No rooms configured yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

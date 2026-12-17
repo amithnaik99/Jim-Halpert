@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard{% endblock %}
+{% block content %}
+<!-- Top Section: Welcome, Today's Date & Today's Timetable -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-1">Welcome, {{ student.full_name }}</h1>
+    <div class="text-muted small">
+      <i class="bi bi-calendar3 me-1"></i>{{ today|date:"l, d F Y" }} ·
+      {{ student.programme.code|default:"—" }} · {{ student.semester|default:"—" }} · Section {{ student.section.name|default:"—" }}
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'attendance:my_attendance' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-calendar-check me-1"></i> Attendance Calendar</a>
+    <a href="{% url 'courses:catalogue' %}" class="btn btn-cf btn-sm"><i class="bi bi-compass me-1"></i> Course Catalogue</a>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-clock text-primary me-1"></i> Today's Timetable</span>
+    <a href="{% url 'attendance:my_timetable' %}" class="small">Full Weekly Schedule →</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Subject</th>
+          <th>Room</th>
+          <th>Faculty</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in today_schedule %}
+          <tr>
+            <td class="small fw-semibold text-nowrap">{{ item.slot.time_range_label }}</td>
+            <td>
+              <span class="badge badge-navyish me-1">{{ item.slot.subject.code }}</span>
+              <span class="fw-medium">{{ item.slot.subject.name }}</span>
+            </td>
+            <td class="small">{{ item.slot.classroom }}</td>
+            <td class="small text-muted">{{ item.slot.teacher.full_name }}</td>
+            <td>
+              {% if item.status == 'present' %}
+                <span class="badge badge-success-soft">Present</span>
+              {% elif item.status == 'on_duty' %}
+                <span class="badge badge-teal-soft">On Duty</span>
+              {% elif item.status == 'absent' %}
+                <span class="badge badge-danger-soft">Absent</span>
+              {% else %}
+                <span class="badge bg-light text-muted border">Scheduled</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-center text-muted py-3">No classes scheduled today.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Main Section: Attendance Overview + Shortage Warning + My Courses + Upcoming Assessments -->
+<div class="row g-4">
+  <div class="col-lg-5">
+    <!-- Overall Attendance Percentage -->
+    <div class="card mb-4">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="h6 text-uppercase text-muted fw-bold mb-0">Overall Attendance</h2>
+          <a href="{% url 'attendance:my_attendance' %}" class="small">View Calendar</a>
+        </div>
+        <div class="display-6 fw-bold mb-2 {% if attendance_summary.overall.is_below_threshold %}text-danger{% elif attendance_summary.overall.total %}text-success{% endif %}">
+          {{ attendance_summary.overall.percentage_display }}
+        </div>
+        <div class="progress mb-2" style="height:10px;">
+          <div class="progress-bar {% if attendance_summary.overall.is_below_threshold %}bg-danger{% else %}bg-success{% endif %}"
+               style="width: {{ attendance_summary.overall.percentage|default:0 }}%;"></div>
+        </div>
+        <div class="small text-muted">
+          {{ attendance_summary.overall.attended }} attended out of {{ attendance_summary.overall.total }} conducted classes (75% required).
+        </div>
+      </div>
+    </div>
+
+    <!-- Attendance Shortage Warning (if applicable) -->
+    {% if attendance_summary.alerts %}
+      <div class="alert alert-warning border-warning-subtle shadow-sm mb-4" role="alert">
+        <h2 class="h6 fw-bold mb-2"><i class="bi bi-exclamation-triangle-fill text-warning me-1"></i> Attendance Shortage Warning</h2>
+        <div class="d-grid gap-2 small">
+          {% for alert in attendance_summary.alerts %}
+            <div class="bg-white rounded-3 p-2 border border-warning-subtle">
+              <div class="d-flex justify-content-between fw-semibold">
+                <span>{{ alert.subject.code }} · {{ alert.subject.name }}</span>
+                <span class="text-danger">{{ alert.percentage_display }}</span>
+              </div>
+              <div class="text-muted mt-1">
+                {% if alert.is_recoverable %}
+                  Attend next <strong>{{ alert.classes_needed }} consecutive class(es)</strong> to reach 75%.
+                {% else %}
+                  Critical shortage: needs {{ alert.classes_needed }} classes ({{ alert.remaining_planned }} planned left).
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Upcoming Tests & Assessments -->
+    <div class="card">
+      <div class="card-header"><i class="bi bi-clipboard2-check text-primary me-1"></i> Upcoming Tests &amp; Assessments</div>
+      <div class="list-group list-group-flush">
+        {% for item in pending_module_tests %}
+          <a href="{% url 'courses:module_detail' item.course.pk item.module.pk %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+            <div>
+              <div class="fw-semibold small">{{ item.course.code }} · Module {{ item.module.order }}: {{ item.module.title }}</div>
+              <div class="text-muted" style="font-size:.75rem;">
+                {% if item.material_completed %}Assessment Ready ({{ item.attempts_remaining }} attempts left){% else %}Complete study material to unlock test{% endif %}
+              </div>
+            </div>
+            <span class="badge {% if item.material_completed %}badge-soft{% else %}badge-warning-soft{% endif %}">
+              {% if item.material_completed %}Take Test{% else %}Material{% endif %}
+            </span>
+          </a>
+        {% endfor %}
+
+        {% for test in upcoming_tests %}
+          {% if test.id not in submitted_test_ids %}
+            <a href="{% url 'assessments:test_detail' test.pk %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+              <div>
+                <div class="fw-semibold small">{{ test.subject.code }} · {{ test.title }}</div>
+                <div class="text-muted" style="font-size:.75rem;">Practice Assessment · {{ test.max_marks }} marks</div>
+              </div>
+              <span class="badge bg-light text-dark border">Open</span>
+            </a>
+          {% endif %}
+        {% endfor %}
+
+        {% if not pending_module_tests and not upcoming_tests %}
+          <div class="list-group-item text-muted small py-3 text-center">No pending assessments right now.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: My Courses & Course Progress -->
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-collection-play text-primary me-1"></i> My Courses &amp; Progress</span>
+        <a href="{% url 'courses:my_courses' %}" class="small">View All →</a>
+      </div>
+      <div class="card-body">
+        {% if enrolled_courses %}
+          <div class="d-grid gap-3">
+            {% for item in enrolled_courses %}
+              <div class="border rounded-3 p-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                  <div>
+                    <span class="badge badge-navyish me-1">{{ item.course.code }}</span>
+                    {% if item.milestone.awarded %}
+                      <span class="badge badge-warning-soft"><i class="bi bi-lightning-fill me-1"></i>Fast Starter</span>
+                    {% endif %}
+                  </div>
+                  {% if item.is_completed %}
+                    <span class="badge badge-success-soft"><i class="bi bi-award-fill me-1"></i>COMPLETED</span>
+                  {% else %}
+                    <span class="small fw-bold text-primary">{{ item.percentage }}%</span>
+                  {% endif %}
+                </div>
+
+                <div class="fw-bold mb-1">{{ item.course.title }}</div>
+                <div class="small text-muted mb-2">
+                  {{ item.completed_count }} of {{ item.total_count }} modules passed
+                  {% if item.completed_at %} · Completed {{ item.completed_at|date:"d M Y" }}{% endif %}
+                </div>
+
+                <div class="progress mb-2" style="height:8px;">
+                  <div class="progress-bar {% if item.is_completed %}bg-success{% else %}bg-primary{% endif %}" style="width: {{ item.percentage }}%;"></div>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                  <div class="small text-muted">
+                    {% if item.milestone.awarded %}
+                      7-Day Milestone earned!
+                    {% elif not item.milestone.expired and not item.is_completed %}
+                      {{ item.milestone.needed }}% more in {{ item.milestone.days_left }} day(s) for Fast Starter badge
+                    {% endif %}
+                  </div>
+                  <a href="{% url 'courses:learn' item.course.pk %}" class="btn btn-sm btn-cf">
+                    {% if item.is_completed %}Review{% else %}Continue{% endif %}
+                  </a>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-state py-4">
+            <i class="bi bi-compass"></i>
+            <div class="fw-semibold text-dark">No courses enrolled yet</div>
+            <div class="small mb-3">Browse the catalogue to start your first course.</div>
+            <a href="{% url 'courses:catalogue' %}" class="btn btn-sm btn-cf">Explore Courses</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

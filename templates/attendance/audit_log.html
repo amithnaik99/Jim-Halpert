@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Attendance Audit History{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">{% if is_faculty_view %}My Attendance Change History{% else %}Attendance Audit History{% endif %}</h1>
+    <div class="text-muted small">Immutable record of initial attendance markings and all subsequent modifications.</div>
+  </div>
+  <a href="{% url 'dashboard:home' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Dashboard</a>
+</div>
+
+<form method="get" class="card card-body mb-3">
+  <div class="row g-2 align-items-center">
+    {% if not is_faculty_view %}
+      <div class="col-md-4">
+        <input type="text" name="q" value="{{ query }}" class="form-control form-control-sm" placeholder="Search USN, student, faculty, or reason...">
+      </div>
+      <div class="col-md-3">
+        <select name="subject" class="form-select form-select-sm">
+          <option value="">All subjects</option>
+          {% for s in subjects %}
+            <option value="{{ s.pk }}" {% if selected_subject == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.code }} — {{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    {% endif %}
+    <div class="col-md-3">
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="edits" value="1" id="onlyEdits" {% if only_edits %}checked{% endif %} onchange="this.form.submit()">
+        <label class="form-check-label small fw-medium" for="onlyEdits">Show modifications only</label>
+      </div>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-sm btn-navy">Filter</button>
+    </div>
+  </div>
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th>Modified At</th>
+          <th>Student</th>
+          <th>Subject &amp; Class Date</th>
+          <th>Previous → New</th>
+          <th>Changed By</th>
+          <th>Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+          <tr>
+            <td class="text-nowrap">{{ log.changed_at|date:"d M Y, H:i" }}</td>
+            <td><strong>{{ log.student_usn }}</strong><div class="text-muted">{{ log.student_name }}</div></td>
+            <td>
+              <span class="badge badge-navyish">{{ log.subject.code }}</span>
+              <div class="text-muted">{{ log.session_date|date:"d M Y" }}</div>
+            </td>
+            <td class="text-nowrap">
+              <span class="badge bg-light text-dark border">{{ log.previous_status_label }}</span>
+              →
+              <span class="badge {% if log.new_status == 'absent' %}badge-danger-soft{% else %}badge-success-soft{% endif %}">{{ log.new_status_label }}</span>
+            </td>
+            <td><strong>{{ log.changed_by_name }}</strong><div class="text-muted">{{ log.changed_by_id_code }}</div></td>
+            <td>{{ log.reason }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" class="empty-state">
+              <i class="bi bi-shield-check"></i>
+              <div>No audit entries match your filter.</div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Edit Module {{ module.order }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h1 class="h3 page-title mb-0">Edit Module {{ module.order }} · {{ module.title }}</h1>
+      <a href="{% url 'courses:manage_modules' course.pk %}" class="btn btn-outline-secondary btn-sm">Back to Modules</a>
+    </div>
+    <div class="card">
+      <div class="card-body p-4">
+        <form method="post" data-loading-form>
+          {% csrf_token %}
+          <div class="row g-3">
+            {% for field in form %}
+              <div class="{% if field.name in 'title description material_content is_published' %}col-12{% else %}col-md-6{% endif %}">
+                {% if field.field.widget.input_type == 'checkbox' %}
+                  <div class="form-check">{{ field }} <label class="form-check-label fw-medium" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+                {% else %}
+                  <label class="form-label small fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                  {{ field }}
+                {% endif %}
+                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                {% for err in field.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+            {% endfor %}
+          </div>
+          <div class="d-flex gap-2 mt-4 pt-2 border-top">
+            <button type="submit" class="btn btn-cf" data-loading-text="Saving...">Save Module Settings</button>
+            <a href="{% url 'courses:manage_modules' course.pk %}" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

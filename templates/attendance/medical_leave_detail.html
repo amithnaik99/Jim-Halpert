@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Medical Leave #{{ leave_req.pk }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">Medical Leave Request #{{ leave_req.pk }}</h1>
+    <div class="text-muted small">
+      {{ leave_req.student.usn }} · {{ leave_req.student.full_name }} · {{ leave_req.subject.code }} ({{ leave_req.leave_date|date:"d M Y" }})
+    </div>
+  </div>
+  <div>
+    {% if is_student_owner %}
+      <a href="{% url 'attendance:medical_leave_list' %}" class="btn btn-outline-secondary btn-sm">My Requests</a>
+    {% else %}
+      <a href="{% url 'attendance:medical_leave_manage' %}" class="btn btn-outline-secondary btn-sm">Review Queue</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-info-circle me-1"></i> Request Details</span>
+        {% if leave_req.status == 'approved' %}
+          <span class="badge badge-success-soft">Approved</span>
+        {% elif leave_req.status == 'rejected' %}
+          <span class="badge badge-danger-soft">Rejected</span>
+        {% elif leave_req.status == 'expired' %}
+          <span class="badge badge-danger-soft">Expired</span>
+        {% else %}
+          <span class="badge bg-dark text-white">{{ leave_req.get_status_display }}</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <div class="row g-2 small mb-3">
+          <div class="col-sm-6"><strong>Student:</strong> {{ leave_req.student.full_name }} ({{ leave_req.student.usn }})</div>
+          <div class="col-sm-6"><strong>Programme:</strong> {{ leave_req.student.programme.code|default:"—" }}</div>
+          <div class="col-sm-6"><strong>Subject:</strong> {{ leave_req.subject.code }} — {{ leave_req.subject.name }}</div>
+          <div class="col-sm-6"><strong>Class Date &amp; Slot:</strong> {{ leave_req.leave_date|date:"d M Y" }} ({{ leave_req.attendance_record.session.session_label }})</div>
+          <div class="col-sm-6"><strong>Current Attendance Status:</strong> <span class="badge badge-navyish">{{ leave_req.attendance_record.get_status_display }}</span></div>
+          <div class="col-sm-6"><strong>Certificate Deadline:</strong> {{ leave_req.certificate_deadline|date:"d M Y, H:i" }}</div>
+        </div>
+
+        {% if leave_req.is_exceptional_hod %}
+          <div class="alert alert-warning small mb-3">
+            <i class="bi bi-diagram-3 me-1"></i>
+            <strong>Exceptional / Post-48h Request:</strong> Routed to the Department HOD
+            ({{ leave_req.subject.department.hod.full_name|default:"HOD / Admin" }}).
+          </div>
+        {% endif %}
+
+        <div class="mb-3">
+          <div class="small fw-semibold text-muted text-uppercase mb-1">Reason for Absence</div>
+          <div class="p-3 bg-light rounded-3 border small">{{ leave_req.reason }}</div>
+        </div>
+
+        {% if leave_req.rejection_reason %}
+          <div class="alert alert-danger small mb-3">
+            <strong>Rejection Reason:</strong> {{ leave_req.rejection_reason }}
+          </div>
+        {% endif %}
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
+          <div class="small">
+            <strong>Medical Certificate:</strong>
+            {% if leave_req.has_certificate %}
+              {{ leave_req.certificate_original_name }} (uploaded {{ leave_req.certificate_uploaded_at|date:"d M Y, H:i" }})
+            {% else %}
+              <span class="text-danger">No certificate uploaded yet</span>
+            {% endif %}
+          </div>
+          {% if leave_req.has_certificate %}
+            <a href="{% url 'attendance:medical_certificate_download' leave_req.pk %}" target="_blank" class="btn btn-sm btn-cf-outline">
+              <i class="bi bi-shield-lock me-1"></i> Open Secure Certificate
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Immutable Audit Log -->
+    <div class="card">
+      <div class="card-header"><i class="bi bi-shield-check me-1"></i> Medical Leave Audit History (Immutable)</div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0 small">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Action</th>
+              <th>Status</th>
+              <th>Actor</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in audit_logs %}
+              <tr>
+                <td class="text-nowrap">{{ log.timestamp|date:"d M Y, H:i" }}</td>
+                <td class="fw-semibold">{{ log.get_action_display }}</td>
+                <td>
+                  {% if log.previous_status %}{{ log.previous_status }} → {% endif %}
+                  <strong>{{ log.new_status }}</strong>
+                </td>
+                <td>{{ log.actor_name }} <div class="text-muted">{{ log.actor_role }}</div></td>
+                <td class="text-muted">{{ log.details|default:"—" }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="text-center text-muted py-3">No audit entries recorded.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Student Certificate Upload OR Faculty/HOD Review -->
+  <div class="col-lg-5">
+    {% if cert_form %}
+      <div class="card mb-4">
+        <div class="card-header"><i class="bi bi-upload me-1"></i> {% if leave_req.has_certificate %}Replace{% else %}Upload{% endif %} Medical Certificate</div>
+        <div class="card-body">
+          <form method="post" enctype="multipart/form-data" action="{% url 'attendance:medical_leave_upload_certificate' leave_req.pk %}" data-loading-form>
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label small fw-semibold" for="{{ cert_form.certificate.id_for_label }}">{{ cert_form.certificate.label }}</label>
+              {{ cert_form.certificate }}
+              <div class="form-text">Accepted formats: PDF, JPG, PNG. Deadline: {{ leave_req.certificate_deadline|date:"d M Y, H:i" }}.</div>
+            </div>
+            <button type="submit" class="btn btn-cf w-100" data-loading-text="Uploading...">
+              <i class="bi bi-cloud-arrow-up me-1"></i> Upload Certificate
+            </button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+
+    {% if can_decide %}
+      <div class="card">
+        <div class="card-header"><i class="bi bi-person-check text-primary me-1"></i> Faculty / HOD Decision</div>
+        <div class="card-body">
+          {% if not leave_req.has_certificate %}
+            <div class="alert alert-warning small">
+              <i class="bi bi-exclamation-triangle me-1"></i>
+              Approval is blocked until the student uploads a valid medical certificate.
+            </div>
+          {% else %}
+            <form method="post" action="{% url 'attendance:medical_leave_decide' leave_req.pk %}" class="mb-3" data-confirm="Approve medical leave for {{ leave_req.student.usn }}?">
+              {% csrf_token %}
+              <input type="hidden" name="decision" value="approve">
+              <button type="submit" class="btn btn-success w-100">
+                <i class="bi bi-check-circle me-1"></i> Approve Medical Leave
+              </button>
+            </form>
+          {% endif %}
+
+          <form method="post" action="{% url 'attendance:medical_leave_decide' leave_req.pk %}" class="border-top pt-3">
+            {% csrf_token %}
+            <input type="hidden" name="decision" value="reject">
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Reason for Rejection</label>
+              <textarea name="rejection_reason" rows="3" class="form-control form-control-sm" placeholder="Provide reason for rejecting this request..." required></textarea>
+            </div>
+            <button type="submit" class="btn btn-outline-danger w-100">
+              <i class="bi bi-x-circle me-1"></i> Reject Request
+            </button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

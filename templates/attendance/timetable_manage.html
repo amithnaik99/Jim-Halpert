@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Manage Timetables{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">Timetable Management</h1>
+    <div class="text-muted small">Create and update conflict-free schedules for programmes, semesters, sections, and faculty.</div>
+  </div>
+  <a href="{% url 'attendance:timetable_create' %}" class="btn btn-cf"><i class="bi bi-plus-lg"></i> Add Timetable Slot</a>
+</div>
+
+<form method="get" class="card card-body mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Programme</label>
+      <select name="programme" class="form-select form-select-sm">
+        <option value="">All</option>
+        {% for p in programmes %}
+          <option value="{{ p.pk }}" {% if selected.programme == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.code }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Semester</label>
+      <select name="semester" class="form-select form-select-sm">
+        <option value="">All</option>
+        {% for s in semesters %}
+          <option value="{{ s.pk }}" {% if selected.semester == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.programme.code }} · Sem {{ s.number }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Section</label>
+      <select name="section" class="form-select form-select-sm">
+        <option value="">All</option>
+        {% for sec in sections %}
+          <option value="{{ sec.pk }}" {% if selected.section == sec.pk|stringformat:"s" %}selected{% endif %}>{{ sec.programme.code }} Sem {{ sec.semester.number }} - {{ sec.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Faculty</label>
+      <select name="teacher" class="form-select form-select-sm">
+        <option value="">All</option>
+        {% for t in teachers %}
+          <option value="{{ t.pk }}" {% if selected.teacher == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.full_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Day</label>
+      <select name="day" class="form-select form-select-sm">
+        <option value="">All Days</option>
+        {% for val, label in day_choices %}
+          <option value="{{ val }}" {% if selected.day == val|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-1 d-grid">
+      <button type="submit" class="btn btn-sm btn-navy">Filter</button>
+    </div>
+  </div>
+</form>
+
+<div class="card">
+  <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span><i class="bi bi-calendar3 me-1"></i> Scheduled Slots ({{ slots|length }})</span>
+    <input type="text" class="form-control form-control-sm" style="max-width:260px;" placeholder="Quick search table..." data-filter-input="#timetableTable">
+  </div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0" id="timetableTable">
+      <thead>
+        <tr>
+          <th>Day</th>
+          <th>Time</th>
+          <th>Class</th>
+          <th>Subject</th>
+          <th>Faculty</th>
+          <th>Classroom</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for slot in slots %}
+          <tr data-filter-row>
+            <td class="fw-semibold">{{ slot.get_day_of_week_display }}</td>
+            <td class="text-nowrap small">
+              {{ slot.time_range_label }}
+              {% if slot.effective_date %}<div class="text-muted">{{ slot.effective_date|date:"d M Y" }}</div>{% endif %}
+            </td>
+            <td class="small">{{ slot.programme.code }} · Sem {{ slot.semester.number }} · <strong>Sec {{ slot.section.name }}</strong></td>
+            <td>
+              <span class="badge badge-navyish me-1">{{ slot.subject.code }}</span>
+              <span class="small">{{ slot.subject.name }}</span>
+            </td>
+            <td class="small">{{ slot.teacher.full_name }}</td>
+            <td><span class="badge bg-light text-dark border">{{ slot.classroom }}</span></td>
+            <td class="text-end text-nowrap">
+              <a href="{% url 'attendance:timetable_edit' slot.pk %}" class="btn btn-sm btn-cf-outline">Edit</a>
+              <form method="post" action="{% url 'attendance:timetable_delete' slot.pk %}" class="d-inline" data-confirm="Delete this timetable slot ({{ slot.subject.code }} on {{ slot.get_day_of_week_display }})?">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" class="empty-state">
+              <i class="bi bi-calendar-plus"></i>
+              <div>No timetable slots match the selected filters.</div>
+            </td>
+          </tr>
+        {% endfor %}
+        <tr data-filter-empty style="display:none;"><td colspan="7" class="text-center text-muted py-3">No matching rows.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

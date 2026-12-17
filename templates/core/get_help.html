@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Get Help{% endblock %}
+{% block content %}
+<h1 class="h3 page-title">Get Help</h1>
+<p class="text-muted">General inquiry and student support — open to everyone.</p>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h5">{{ inquiry.office_name }}</h2>
+        <ul class="list-unstyled mb-0">
+          {% if inquiry.contact_number %}<li class="mb-2"><i class="bi bi-telephone text-secondary"></i> {{ inquiry.contact_number }}</li>{% endif %}
+          {% if inquiry.email %}<li class="mb-2"><i class="bi bi-envelope text-secondary"></i> <a href="mailto:{{ inquiry.email }}">{{ inquiry.email }}</a></li>{% endif %}
+          {% if inquiry.office_location %}<li class="mb-2"><i class="bi bi-geo-alt text-secondary"></i> {{ inquiry.office_location }}</li>{% endif %}
+          {% if inquiry.working_hours %}<li class="mb-2"><i class="bi bi-clock text-secondary"></i> {{ inquiry.working_hours }}</li>{% endif %}
+        </ul>
+        {% if inquiry.support_information %}
+          <hr>
+          <p class="mb-0">{{ inquiry.support_information|linebreaksbr }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="h6 text-uppercase text-muted">Institution</h2>
+        <p class="fw-semibold mb-1">{{ config.name }}</p>
+        <p class="text-muted mb-0">{{ config.address }}</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Import Students{% endblock %}
+{% block content %}
+<h1 class="h3 page-title mb-1">Import Students (CSV Format)</h1>
+<p class="text-muted">Upload a CSV to create student accounts automatically. Username = USN, default password = 12345 (must be changed at first login).</p>
+<div class="alert alert-info small">
+  <strong>Only three columns are required:</strong> USN, Full Name and Semester.
+  Everything else (programme, department, scheme, batch, section, subjects, fees, guardian details) is optional.
+  Column names are flexible — for example <em>Roll No</em>, <em>Student Name</em>, <em>Sem</em>, <em>Mobile</em>, <em>Course</em> are all recognised —
+  and comma, semicolon or tab separated files work.
+</div>
+
+<div class="d-flex gap-2 mb-4">
+  <a class="btn btn-outline-secondary btn-sm" href="{% url 'students:sample_template' %}"><i class="bi bi-download"></i> Download CSV template</a>
+  <a class="btn btn-outline-secondary btn-sm" href="{% url 'students:manage' %}"><i class="bi bi-people"></i> Manage students</a>
+</div>
+
+{% if step == 'upload' %}
+  <div class="card">
+    <div class="card-body">
+      <h2 class="h6 text-uppercase text-muted">Step 1 — Upload CSV</h2>
+      {% if missing_columns %}
+        <div class="alert alert-danger">
+          <strong>Missing required columns:</strong> {{ missing_columns|join:", " }}<br>
+          <span class="small">Found columns: {{ found_headers|join:", " }}</span>
+        </div>
+      {% endif %}
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="preview">
+        <div class="mb-3">
+          <input type="file" name="csv_file" accept=".csv" class="form-control" required>
+        </div>
+        <button class="btn btn-nhce" type="submit"><i class="bi bi-eye"></i> Preview &amp; validate</button>
+      </form>
+      <hr>
+      <h3 class="h6 text-uppercase text-muted">Expected columns</h3>
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered mb-0">
+          <tbody>
+            <tr>{% for col in expected_columns %}{% if forloop.counter0|divisibleby:4 and not forloop.first %}</tr><tr>{% endif %}<td class="small">{{ col }}</td>{% endfor %}</tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+{% elif step == 'preview' %}
+  <div class="card">
+    <div class="card-body">
+      <h2 class="h6 text-uppercase text-muted">Step 2 — Preview &amp; validate</h2>
+      <div class="row g-2 mb-3">
+        <div class="col-auto"><span class="badge text-bg-secondary">Total: {{ total }}</span></div>
+        <div class="col-auto"><span class="badge text-bg-success">Valid: {{ valid_count }}</span></div>
+        <div class="col-auto"><span class="badge text-bg-danger">Invalid: {{ invalid_count }}</span></div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead><tr><th>Row</th><th>USN</th><th>Name</th><th>Status / Errors</th></tr></thead>
+          <tbody>
+            {% for r in results %}
+              <tr class="{% if not r.valid %}table-warning{% endif %}">
+                <td>{{ r.row_number }}</td>
+                <td class="fw-semibold">{{ r.usn|default:"—" }}</td>
+                <td>{{ r.full_name|default:"—" }}</td>
+                <td>
+                  {% if r.valid %}<span class="badge text-bg-success">Ready</span>
+                  {% else %}<ul class="mb-0 small text-danger">{% for e in r.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                  {% if r.warnings %}<ul class="mb-0 small text-warning-emphasis">{% for w in r.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <form method="post" class="d-flex gap-2 mt-3">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="confirm">
+        <button class="btn btn-nhce" type="submit" {% if not valid_count %}disabled{% endif %}>
+          <i class="bi bi-check2-circle"></i> Import {{ valid_count }} valid record(s)
+        </button>
+        <a class="btn btn-outline-secondary" href="{% url 'students:import' %}">Start over</a>
+      </form>
+    </div>
+  </div>
+
+{% elif step == 'done' %}
+  <div class="alert alert-success">
+    <h2 class="h5 mb-1">Import complete</h2>
+    Created {{ created }} student account(s). Skipped {{ skipped }} invalid record(s).
+    {% if failed %}<div class="text-danger small">Some rows failed: {% for f in failed %}{{ f.usn }} ({{ f.error }}){% endfor %}</div>{% endif %}
+  </div>
+  {% if results %}
+    <div class="card">
+      <div class="card-header">Skipped / invalid records</div>
+      <ul class="list-group list-group-flush">
+        {% for r in results %}
+          <li class="list-group-item">
+            <strong>Row {{ r.row_number }} — {{ r.usn|default:"(no USN)" }}</strong>
+            <ul class="mb-0 small text-danger">{% for e in r.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  <div class="mt-3">
+    <a class="btn btn-nhce" href="{% url 'students:manage' %}">View students</a>
+    <a class="btn btn-outline-secondary" href="{% url 'students:import' %}">Import another file</a>
+  </div>
+{% endif %}
+{% endblock %}

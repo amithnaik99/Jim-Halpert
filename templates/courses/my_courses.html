@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}My Courses{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">My Enrolled Courses</h1>
+    <div class="text-muted small">Progress updates automatically as you complete module materials and pass module assessments.</div>
+  </div>
+  <a href="{% url 'courses:catalogue' %}" class="btn btn-cf"><i class="bi bi-compass me-1"></i> Browse Catalogue</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Enrolled Courses</div>
+      <div class="stat-value">{{ items|length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Completed Courses</div>
+      <div class="stat-value text-success">{{ completed_courses }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Modules Passed</div>
+      <div class="stat-value text-primary">{{ total_modules_done }} / {{ total_modules_all }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Fast Starter Badges</div>
+      <div class="stat-value text-warning">{{ milestones_count }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for item in items %}
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-body d-flex flex-column">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+            <div class="d-flex flex-wrap gap-1">
+              <span class="badge badge-navyish">{{ item.course.code }}</span>
+              <span class="badge badge-soft">{{ item.course.get_level_display }}</span>
+              {% if item.milestone.awarded %}
+                <span class="badge badge-warning-soft"><i class="bi bi-lightning-fill me-1"></i>Fast Starter</span>
+              {% endif %}
+            </div>
+            {% if item.is_completed %}
+              <span class="badge badge-success-soft"><i class="bi bi-award-fill me-1"></i>COMPLETED</span>
+            {% else %}
+              <span class="badge bg-light text-dark border">In Progress</span>
+            {% endif %}
+          </div>
+
+          <h2 class="h5 fw-bold mb-1">{{ item.course.title }}</h2>
+          <div class="small text-muted mb-3">
+            Instructor: {{ item.course.instructor_name }}
+            {% if item.completed_at %} · Completed on {{ item.completed_at|date:"d M Y" }}{% endif %}
+          </div>
+
+          <!-- Automatic Progress -->
+          <div class="mb-3">
+            <div class="d-flex justify-content-between small fw-semibold mb-1">
+              <span>Assessment-Verified Progress</span>
+              <span>{{ item.percentage }}% ({{ item.completed_count }}/{{ item.total_modules }} modules passed)</span>
+            </div>
+            <div class="progress" style="height:10px;">
+              <div class="progress-bar {% if item.is_completed %}bg-success{% else %}bg-primary{% endif %}" style="width: {{ item.percentage }}%;"></div>
+            </div>
+          </div>
+
+          <!-- 7-Day Learning Milestone Status -->
+          <div class="small rounded-3 p-2 border mb-3 {% if item.milestone.awarded %}bg-warning-subtle border-warning-subtle{% else %}bg-light{% endif %}">
+            {% if item.milestone.awarded %}
+              <i class="bi bi-trophy-fill text-warning me-1"></i>
+              <strong>Fast Starter Badge Earned!</strong> Reached {{ item.milestone.milestone.progress_at_award }}% within 7 days ({{ item.milestone.milestone.awarded_at|date:"d M Y" }}).
+            {% elif item.milestone.expired %}
+              <i class="bi bi-clock-history text-muted me-1"></i>
+              7-day Fast Starter window ended. Complete remaining modules to finish the course.
+            {% else %}
+              <i class="bi bi-lightning-charge text-primary me-1"></i>
+              <strong>7-Day Milestone Reminder:</strong> Pass {{ item.milestone.needed }}% more within <strong>{{ item.milestone.days_left }} day(s)</strong> to earn the <em>Fast Starter</em> badge.
+            {% endif %}
+          </div>
+
+          <!-- Passed vs Pending breakdown -->
+          <div class="row g-2 small mb-3 flex-grow-1">
+            <div class="col-6">
+              <div class="p-2 rounded-3 bg-light border h-100">
+                <div class="fw-semibold text-success mb-1"><i class="bi bi-check-circle me-1"></i>Passed ({{ item.completed_count }})</div>
+                {% for m in item.completed_modules|slice:":3" %}
+                  <div class="text-truncate text-muted">✓ {{ m.title }}</div>
+                {% empty %}
+                  <div class="text-muted">None passed yet</div>
+                {% endfor %}
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-2 rounded-3 bg-light border h-100">
+                <div class="fw-semibold text-dark mb-1"><i class="bi bi-lock me-1"></i>Remaining ({{ item.pending_count }})</div>
+                {% for m in item.pending_modules|slice:":3" %}
+                  <div class="text-truncate text-muted">• {{ m.title }}</div>
+                {% empty %}
+                  <div class="text-success">All modules passed!</div>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex gap-2 pt-2 border-top">
+            <a href="{% url 'courses:learn' item.course.pk %}" class="btn btn-sm btn-cf flex-grow-1">
+              {% if item.is_completed %}Review Course{% else %}Continue Learning{% endif %}
+            </a>
+            <a href="{% url 'courses:detail' item.course.pk %}" class="btn btn-sm btn-outline-secondary">Details</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="col-12">
+      <div class="card">
+        <div class="empty-state">
+          <i class="bi bi-collection-play"></i>
+          <div class="fw-semibold text-dark">You haven't enrolled in any courses yet</div>
+          <div class="small mb-3">Explore the CampusFlow catalogue to enrol and start learning.</div>
+          <a href="{% url 'courses:catalogue' %}" class="btn btn-cf btn-sm">Explore Course Catalogue</a>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

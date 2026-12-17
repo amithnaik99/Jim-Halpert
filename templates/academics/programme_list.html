@@ -1,0 +1,22 @@
+{% extends "academics/_list_base.html" %}
+{% block list_actions %}<a href="{% url 'academics:programme_create' %}" class="btn btn-nhce btn-sm"><i class="bi bi-plus-lg"></i> Add programme</a>{% endblock %}
+{% block list_head %}<th>Name</th><th>Code</th><th>Department</th><th>Level</th><th>Semesters</th><th>Status</th>{% endblock %}
+{% block list_rows %}
+  {% for programme in objects %}
+    <tr>
+      <td class="fw-semibold">{{ programme.name }}</td>
+      <td>{{ programme.code }}</td>
+      <td>{{ programme.department.code }}</td>
+      <td><span class="badge badge-navyish">{{ programme.get_level_display }}</span></td>
+      <td>{{ programme.total_semesters }}</td>
+      <td>{% if programme.is_active %}<span class="badge badge-soft">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+      <td class="text-end">
+        <a class="btn btn-sm btn-nhce-outline" href="{% url 'academics:programme_edit' programme.pk %}" title="Edit"><i class="bi bi-pencil"></i></a>
+        {% url 'academics:programme_delete' programme.pk as delete_url %}
+        {% include "academics/_delete_form.html" with delete_url=delete_url confirm_text="Delete this programme?" %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="7" class="text-center text-muted py-4">No programmes yet.</td></tr>
+  {% endfor %}
+{% endblock %}

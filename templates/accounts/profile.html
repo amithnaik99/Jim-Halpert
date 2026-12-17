@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}My Profile{% endblock %}
+{% block content %}
+<h1 class="h3 page-title mb-3">My Profile</h1>
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-body text-center">
+        {% if user.is_student and user.student_profile.profile_photo %}
+          <img src="{{ user.student_profile.profile_photo.url }}" class="rounded-circle mb-2" width="96" height="96" style="object-fit:cover" alt="photo">
+        {% elif user.is_teacher and user.teacher_profile.photo %}
+          <img src="{{ user.teacher_profile.photo.url }}" class="rounded-circle mb-2" width="96" height="96" style="object-fit:cover" alt="photo">
+        {% else %}
+          <span class="role-icon" style="width:96px;height:96px;font-size:2.4rem;"><i class="bi bi-person"></i></span>
+        {% endif %}
+        <h2 class="h5 mt-2 mb-0">{{ user.display_name }}</h2>
+        <div class="text-muted">{{ user.get_role_display }}</div>
+        {% if user.is_student %}
+          <div class="badge badge-soft mt-2">USN {{ user.student_profile.usn }}</div>
+        {% elif user.is_teacher %}
+          <div class="badge badge-soft mt-2">{{ user.teacher_profile.employee_id }}</div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="card mt-3">
+      <div class="card-body">
+        <h3 class="h6 text-uppercase text-muted">Security</h3>
+        <a href="{% url 'accounts:change_password' %}" class="btn btn-nhce-outline w-100">
+          <i class="bi bi-key"></i> Change password
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    {% if user.is_student %}
+      <div class="card mb-3">
+        <div class="card-body">
+          <h3 class="h6 text-uppercase text-muted">Academic details</h3>
+          <div class="row">
+            <div class="col-sm-6"><strong>Programme</strong><div class="text-muted">{{ user.student_profile.programme|default:"—" }}</div></div>
+            <div class="col-sm-6"><strong>Department</strong><div class="text-muted">{{ user.student_profile.department|default:"—" }}</div></div>
+            <div class="col-sm-6 mt-2"><strong>Semester</strong><div class="text-muted">{{ user.student_profile.semester|default:"—" }}</div></div>
+            <div class="col-sm-6 mt-2"><strong>Section</strong><div class="text-muted">{{ user.student_profile.section|default:"—" }}</div></div>
+            <div class="col-sm-6 mt-2"><strong>Scheme</strong><div class="text-muted">{{ user.student_profile.academic_scheme|default:"—" }}</div></div>
+            <div class="col-sm-6 mt-2"><strong>Batch</strong><div class="text-muted">{{ user.student_profile.admission_batch|default:"—" }}</div></div>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    {% if student_form or teacher_form %}
+    <div class="card">
+      <div class="card-body">
+        <h3 class="h6 text-uppercase text-muted">Edit contact details</h3>
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          {% with form=student_form|default:teacher_form %}
+            <div class="row g-3">
+              {% for field in form %}
+                <div class="col-md-6">
+                  <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                  {{ field }}
+                  {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                </div>
+              {% endfor %}
+            </div>
+          {% endwith %}
+          <button class="btn btn-nhce mt-3" name="save_profile" value="1" type="submit"><i class="bi bi-check2"></i> Save changes</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

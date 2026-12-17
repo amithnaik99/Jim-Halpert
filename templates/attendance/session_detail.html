@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Attendance Session · {{ session.subject.code }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">{{ session.subject.code }} · {{ session.subject.name }}</h1>
+    <div class="text-muted small">
+      {{ session.date|date:"l, d M Y" }} · {{ session.session_label }} · Section {{ session.section.name }}
+      {% if session.teacher %}· Faculty: {{ session.teacher.full_name }}{% endif %}
+    </div>
+  </div>
+  <a href="{% url 'attendance:attendance_history' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Back to History</a>
+</div>
+
+{% if is_locked %}
+  <div class="alert alert-danger border-danger-subtle shadow-sm mb-4">
+    <i class="bi bi-lock-fill me-2"></i>
+    <strong>Attendance Locked (48-Hour Rule):</strong> More than 48 hours have elapsed since the original class session
+    ({{ session.reference_datetime|date:"d M Y, H:i" }}). This record is permanently locked and cannot be modified.
+  </div>
+{% else %}
+  <div class="alert alert-info border-info-subtle small mb-4">
+    <i class="bi bi-clock-history me-1"></i>
+    <strong>Editable Window Open:</strong> Modifications are permitted for <strong>{{ session.hours_until_lock }} more hour(s)</strong>
+    (until {{ session.lock_deadline|date:"d M Y, H:i" }}). All changes are permanently logged.
+  </div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="stat-card p-3"><div class="stat-label">Total Students</div><div class="stat-value">{{ counts.total }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-card p-3"><div class="stat-label">Present</div><div class="stat-value text-success">{{ counts.present }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-card p-3"><div class="stat-label">On Duty</div><div class="stat-value text-primary">{{ counts.on_duty }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-card p-3"><div class="stat-label">Absent</div><div class="stat-value text-danger">{{ counts.absent }}</div></div></div>
+</div>
+
+<form method="post" data-loading-form>
+  {% csrf_token %}
+  {% if not is_locked %}
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold" for="{{ form.topic_covered.id_for_label }}">Topic Covered</label>
+            {{ form.topic_covered }}
+          </div>
+          <div class="col-md-7">
+            <label class="form-label small fw-semibold" for="{{ form.modification_reason.id_for_label }}">{{ form.modification_reason.label }}</label>
+            {{ form.modification_reason }}
+            {% for err in form.modification_reason.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span><i class="bi bi-pencil-square me-1"></i> Student Attendance Records</span>
+      {% if is_locked %}<span class="badge badge-danger-soft"><i class="bi bi-lock-fill me-1"></i>Locked</span>{% endif %}
+    </div>
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>USN</th>
+            <th>Student Name</th>
+            <th>Status</th>
+            <th>Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rec in records %}
+            <tr>
+              <td><span class="badge badge-navyish">{{ rec.student.usn }}</span></td>
+              <td class="fw-medium">{{ rec.student.full_name }}</td>
+              <td>
+                {% if is_locked %}
+                  {% if rec.status == 'present' %}<span class="badge badge-success-soft">Present</span>
+                  {% elif rec.status == 'on_duty' %}<span class="badge badge-teal-soft">On Duty</span>
+                  {% else %}<span class="badge badge-danger-soft">Absent</span>{% endif %}
+                {% else %}
+                  <div class="btn-group btn-group-sm" role="group">
+                    <input type="radio" class="btn-check" name="status_{{ rec.id }}" id="rp_{{ rec.id }}" value="present" {% if rec.status == 'present' %}checked{% endif %}>
+                    <label class="btn btn-outline-success" for="rp_{{ rec.id }}">Present</label>
+
+                    <input type="radio" class="btn-check" name="status_{{ rec.id }}" id="ra_{{ rec.id }}" value="absent" {% if rec.status == 'absent' %}checked{% endif %}>
+                    <label class="btn btn-outline-danger" for="ra_{{ rec.id }}">Absent</label>
+
+                    <input type="radio" class="btn-check" name="status_{{ rec.id }}" id="ro_{{ rec.id }}" value="on_duty" {% if rec.status == 'on_duty' %}checked{% endif %}>
+                    <label class="btn btn-outline-primary" for="ro_{{ rec.id }}">On Duty</label>
+                  </div>
+                {% endif %}
+              </td>
+              <td>
+                {% if is_locked %}
+                  <span class="small text-muted">{{ rec.remarks|default:"—" }}</span>
+                {% else %}
+                  <input type="text" name="remarks_{{ rec.id }}" value="{{ rec.remarks }}" class="form-control form-control-sm" placeholder="Optional note">
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if not is_locked %}
+      <div class="card-footer bg-white d-flex justify-content-end py-3">
+        <button type="submit" class="btn btn-cf px-4" data-loading-text="Saving..."><i class="bi bi-check2 me-1"></i> Save Changes &amp; Log Audit</button>
+      </div>
+    {% endif %}
+  </div>
+</form>
+
+<!-- Session Audit History -->
+<div class="card">
+  <div class="card-header"><i class="bi bi-shield-check me-1"></i> Session Audit History (Immutable)</div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Student</th>
+          <th>Change</th>
+          <th>Modified By</th>
+          <th>Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in session_logs %}
+          <tr>
+            <td class="text-nowrap">{{ log.changed_at|date:"d M Y, H:i" }}</td>
+            <td><strong>{{ log.student_usn }}</strong> · {{ log.student_name }}</td>
+            <td>
+              <span class="badge bg-light text-dark border">{{ log.previous_status_label }}</span>
+              →
+              <span class="badge badge-soft">{{ log.new_status_label }}</span>
+            </td>
+            <td>{{ log.changed_by_name }} ({{ log.changed_by_id_code }})</td>
+            <td class="text-muted">{{ log.reason }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-center text-muted py-3">No audit logs recorded for this session.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

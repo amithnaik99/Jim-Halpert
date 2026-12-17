@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Medical Leave Approvals{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">Medical Leave Requests</h1>
+    <div class="text-muted small">
+      Verify uploaded certificates and approve or reject medical leaves for your assigned classes (exceptional post-48h cases route to HOD).
+    </div>
+  </div>
+  {% if is_admin %}
+    <a href="{% url 'attendance:policy_manage' %}" class="btn btn-cf-outline btn-sm"><i class="bi bi-sliders me-1"></i> Leave Policy</a>
+  {% endif %}
+</div>
+
+<form method="get" class="card card-body mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Filter by Status</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All Statuses</option>
+        {% for val, label in status_choices %}
+          <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-sm btn-navy">Filter</button>
+    </div>
+  </div>
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th>Student</th>
+          <th>Subject &amp; Date</th>
+          <th>Certificate</th>
+          <th>Routing</th>
+          <th>Status</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in rows %}
+          {% with lr=item.req %}
+          <tr>
+            <td>
+              <strong>{{ lr.student.usn }}</strong>
+              <div class="text-muted">{{ lr.student.full_name }}</div>
+            </td>
+            <td>
+              <span class="badge badge-navyish">{{ lr.subject.code }}</span> {{ lr.subject.name }}
+              <div class="text-muted">{{ lr.leave_date|date:"d M Y" }} · {{ lr.attendance_record.session.session_label }}</div>
+            </td>
+            <td>
+              {% if lr.has_certificate %}
+                <a href="{% url 'attendance:medical_certificate_download' lr.pk %}" target="_blank" class="badge badge-soft text-decoration-none">
+                  <i class="bi bi-file-earmark-medical me-1"></i>Open File
+                </a>
+              {% else %}
+                <span class="text-muted">Not uploaded</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if lr.requires_hod_approval %}
+                <span class="badge badge-warning-soft">HOD Required</span>
+              {% else %}
+                <span class="badge bg-light text-dark border">Subject Faculty</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if lr.status == 'approved' %}
+                <span class="badge badge-success-soft">Approved</span>
+              {% elif lr.status == 'rejected' or lr.status == 'expired' %}
+                <span class="badge badge-danger-soft">{{ lr.get_status_display }}</span>
+              {% else %}
+                <span class="badge bg-dark text-white">{{ lr.get_status_display }}</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <a href="{% url 'attendance:medical_leave_detail' lr.pk %}" class="btn btn-sm {% if item.can_decide %}btn-cf{% else %}btn-outline-secondary{% endif %}">
+                {% if item.can_decide and lr.status in 'pending,under_review' %}Review{% else %}View{% endif %}
+              </a>
+            </td>
+          </tr>
+          {% endwith %}
+        {% empty %}
+          <tr>
+            <td colspan="6" class="empty-state">
+              <i class="bi bi-file-medical"></i>
+              <div>No medical leave requests found.</div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

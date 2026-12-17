@@ -1,0 +1,20 @@
+{% extends "academics/_list_base.html" %}
+{% block list_actions %}<a href="{% url 'academics:assignment_create' %}" class="btn btn-nhce btn-sm"><i class="bi bi-plus-lg"></i> Add assignment</a>{% endblock %}
+{% block list_head %}<th>Teacher</th><th>Subject</th><th>Section</th><th>Academic year</th><th>Status</th>{% endblock %}
+{% block list_rows %}
+  {% for assignment in objects %}
+    <tr>
+      <td class="fw-semibold">{{ assignment.teacher.full_name }}</td>
+      <td>{{ assignment.subject.code }} — {{ assignment.subject.name }}</td>
+      <td>{% if assignment.section %}{{ assignment.section.programme.code }} · Sem {{ assignment.section.semester.number }} · {{ assignment.section.name }}{% else %}—{% endif %}</td>
+      <td>{{ assignment.academic_year|default:"—" }}</td>
+      <td>{% if assignment.is_active %}<span class="badge badge-soft">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+      <td class="text-end">
+        {% url 'academics:assignment_delete' assignment.pk as delete_url %}
+        {% include "academics/_delete_form.html" with delete_url=delete_url confirm_text="Delete this teaching assignment?" %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="text-center text-muted py-4">No teaching assignments yet.</td></tr>
+  {% endfor %}
+{% endblock %}

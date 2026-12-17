@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+{% block title %}Faculty Dashboard{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">Welcome, {{ teacher.full_name }}</h1>
+    <div class="text-muted small">{{ teacher.designation|default:"Faculty" }} · {{ teacher.department|default:"—" }} · ID {{ teacher.employee_id }}</div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'attendance:mark_attendance' %}" class="btn btn-cf btn-sm"><i class="bi bi-check2-square me-1"></i> Mark Attendance</a>
+    <a href="{% url 'courses:create' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-plus-lg me-1"></i> New Course</a>
+  </div>
+</div>
+
+<!-- KPI Strip -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Today's Classes</div>
+      <div class="stat-value">{{ today_schedule|length }}</div>
+      <div class="small text-muted">{{ today|date:"l, d M" }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Assigned Subjects</div>
+      <div class="stat-value">{{ subjects|length }}</div>
+      <div class="small text-muted">{{ assigned_classes|length }} class sections</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Sessions Logged</div>
+      <div class="stat-value">{{ sessions_conducted }}</div>
+      <div class="small text-muted">{{ materials_count }} study materials</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Managed Courses</div>
+      <div class="stat-value">{{ managed_courses|length }}</div>
+      <div class="small text-muted">{{ submissions_to_review|length }} test reviews pending</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <!-- Today's Timetable -->
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-calendar-event text-primary me-1"></i> Today's Teaching Timetable</span>
+        <a href="{% url 'attendance:faculty_timetable' %}" class="btn btn-sm btn-cf-outline">Full Weekly Schedule</a>
+      </div>
+      <div class="card-body">
+        {% if today_schedule %}
+          <div class="d-grid gap-2">
+            {% for item in today_schedule %}
+              <div class="cf-slot-card d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                  <div class="fw-semibold">
+                    <span class="badge badge-navyish me-1">{{ item.slot.subject.code }}</span>
+                    {{ item.slot.subject.name }}
+                    <span class="badge badge-soft ms-1">Sec {{ item.slot.section.name }}</span>
+                  </div>
+                  <div class="small text-muted">
+                    {{ item.slot.time_range_label }} · {{ item.slot.classroom }} · {{ item.slot.programme.code }}
+                  </div>
+                </div>
+                <div>
+                  {% if item.is_marked %}
+                    <a href="{% url 'attendance:session_detail' item.session.pk %}" class="btn btn-sm btn-outline-success">
+                      <i class="bi bi-check2-all"></i> Marked (Edit)
+                    </a>
+                  {% else %}
+                    <a href="{% url 'attendance:mark_attendance' %}?slot={{ item.slot.pk }}" class="btn btn-sm btn-cf">
+                      Mark Attendance
+                    </a>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="text-muted small py-2">No timetable slots scheduled for today ({{ today|date:"l" }}).</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Assigned Classes & Attendance Summaries -->
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-journal-text text-primary me-1"></i> Assigned Classes &amp; Attendance Summary</span>
+        <a href="{% url 'attendance:attendance_history' %}" class="small">Session History</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Subject</th>
+              <th>Section</th>
+              <th>Sessions</th>
+              <th>Avg Attendance</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in class_summaries %}
+              <tr>
+                <td>
+                  <span class="badge badge-navyish me-1">{{ item.subject.code }}</span>
+                  <span class="fw-medium small">{{ item.subject.name }}</span>
+                </td>
+                <td class="small">{{ item.subject.programme.code }} · Sem {{ item.subject.semester.number }} · <strong>{{ item.section.name }}</strong></td>
+                <td><span class="badge bg-light text-dark border">{{ item.sessions_count }}</span></td>
+                <td>
+                  {% if item.avg_rate != None %}
+                    <span class="badge {% if item.avg_rate < 75 %}badge-warning-soft{% else %}badge-success-soft{% endif %}">{{ item.avg_rate }}%</span>
+                  {% else %}
+                    <span class="text-muted small">—</span>
+                  {% endif %}
+                </td>
+                <td class="text-end text-nowrap">
+                  <a class="btn btn-sm btn-cf-outline" href="{% url 'attendance:mark_attendance' %}?subject={{ item.subject.pk }}&section={{ item.section.pk }}">Mark</a>
+                  <a class="btn btn-sm btn-outline-secondary" href="{% url 'materials:subject' item.subject.pk %}">Materials</a>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="text-center text-muted py-3">No classes assigned yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Managed Courses -->
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-collection-play text-primary me-1"></i> My Managed Courses</span>
+        <a href="{% url 'courses:manage' %}" class="btn btn-sm btn-cf-outline">Manage Modules &amp; Questions</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Course</th>
+              <th>Linked Subject</th>
+              <th>Modules</th>
+              <th>Enrolled</th>
+              <th class="text-end">Manage</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in managed_courses %}
+              <tr>
+                <td>
+                  <div class="fw-semibold small">{{ c.title }}</div>
+                  <div class="text-muted" style="font-size:.75rem;">{{ c.code }} · {{ c.get_level_display }}</div>
+                </td>
+                <td class="small">{{ c.subject.code|default:"General" }}</td>
+                <td>{{ c.module_count }}</td>
+                <td><span class="badge badge-soft">{{ c.enrolment_count }}</span></td>
+                <td class="text-end">
+                  <a href="{% url 'courses:manage_modules' c.pk %}" class="btn btn-sm btn-outline-secondary">Modules &amp; Tests</a>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="text-center text-muted py-3">No CampusFlow courses created yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <!-- Quick Attendance Marking & History -->
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-lightning-charge text-primary me-1"></i> Quick Actions</div>
+      <div class="card-body d-grid gap-2">
+        <a class="btn btn-cf" href="{% url 'attendance:mark_attendance' %}"><i class="bi bi-check2-square me-1"></i> Mark Class Attendance</a>
+        <a class="btn btn-outline-secondary" href="{% url 'attendance:medical_leave_manage' %}"><i class="bi bi-file-medical me-1"></i> Medical Leave Requests</a>
+        <a class="btn btn-outline-secondary" href="{% url 'attendance:faculty_audit_log' %}"><i class="bi bi-shield-check me-1"></i> My Attendance Change History</a>
+        <a class="btn btn-outline-secondary" href="{% url 'courses:create' %}"><i class="bi bi-plus-circle me-1"></i> Create New Course</a>
+        <a class="btn btn-outline-secondary" href="{% url 'materials:upload' %}"><i class="bi bi-upload me-1"></i> Upload Study Material</a>
+        <a class="btn btn-outline-secondary" href="{% url 'notifications:create' %}"><i class="bi bi-megaphone me-1"></i> Publish Announcement</a>
+      </div>
+    </div>
+
+    <!-- Recent Attendance Change Log -->
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-shield-check me-1"></i> Recent Attendance Audit Log</span>
+        <a href="{% url 'attendance:faculty_audit_log' %}" class="small">View all</a>
+      </div>
+      <ul class="list-group list-group-flush small">
+        {% for log in recent_audit_logs %}
+          <li class="list-group-item">
+            <div class="d-flex justify-content-between">
+              <strong>{{ log.student_usn }} · {{ log.subject.code }}</strong>
+              <span class="text-muted">{{ log.changed_at|date:"d M H:i" }}</span>
+            </div>
+            <div class="text-muted">{{ log.previous_status_label }} → {{ log.new_status_label }} ({{ log.reason }})</div>
+          </li>
+        {% empty %}
+          <li class="list-group-item text-muted">No recent attendance audit entries.</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <!-- Student Course Progress Overview -->
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-bar-chart-steps me-1"></i> Student Course Progress</span>
+        <a href="{% url 'courses:progress_overview' %}" class="small">View all</a>
+      </div>
+      <ul class="list-group list-group-flush">
+        {% for row in student_progress_rows %}
+          <li class="list-group-item">
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="fw-semibold">{{ row.student.full_name }} ({{ row.student.usn }})</span>
+              <span>
+                {% if row.has_milestone %}<span class="badge badge-warning-soft me-1">Fast Starter</span>{% endif %}
+                <span class="fw-bold text-primary">{{ row.percentage }}%</span>
+              </span>
+            </div>
+            <div class="small text-muted mb-1">{{ row.course.code }} · {{ row.completed }}/{{ row.total }} modules passed</div>
+            <div class="progress" style="height:5px;">
+              <div class="progress-bar {% if row.is_completed %}bg-success{% else %}bg-primary{% endif %}" style="width: {{ row.percentage }}%;"></div>
+            </div>
+          </li>
+        {% empty %}
+          <li class="list-group-item text-muted small">No student enrolments in your courses yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <!-- Submissions to Review -->
+    <div class="card">
+      <div class="card-header"><i class="bi bi-inbox me-1"></i> Practice Test Submissions</div>
+      <ul class="list-group list-group-flush">
+        {% for sub in submissions_to_review %}
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <div>
+              <div class="fw-semibold small">{{ sub.student.full_name }}</div>
+              <div class="text-muted" style="font-size:.75rem;">{{ sub.practice_test.title }}</div>
+            </div>
+            <a class="btn btn-sm btn-cf-outline" href="{% url 'assessments:review' sub.pk %}">Review</a>
+          </li>
+        {% empty %}
+          <li class="list-group-item text-muted small">No submissions awaiting review.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

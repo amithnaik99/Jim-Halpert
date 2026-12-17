@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}My Subjects{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">My Subjects</h1>
+    <div class="text-muted small">
+      {{ student.programme|default:"—" }} · {{ student.semester|default:"—" }} · Section {{ student.section.name|default:"—" }}
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'attendance:my_attendance' %}" class="btn btn-cf-outline"><i class="bi bi-graph-up"></i> Attendance ({{ overall.percentage_display }})</a>
+    <a href="{% url 'courses:catalogue' %}" class="btn btn-cf"><i class="bi bi-compass"></i> Course Catalogue</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for item in subject_cards %}
+    {% with subject=item.subject %}
+    <div class="col-md-6">
+      <div class="card h-100">
+        <div class="card-body d-flex flex-column">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <div>
+              <span class="badge badge-navyish">{{ subject.code }}</span>
+              <span class="badge badge-soft">{{ subject.get_subject_type_display }}</span>
+            </div>
+            {% if item.total > 0 %}
+              {% if item.is_below_threshold %}
+                <span class="badge badge-danger-soft">{{ item.percentage_display }} (Alert)</span>
+              {% else %}
+                <span class="badge badge-success-soft">{{ item.percentage_display }}</span>
+              {% endif %}
+            {% else %}
+              <span class="badge bg-light text-muted border">No classes yet</span>
+            {% endif %}
+          </div>
+
+          <h2 class="h5 fw-bold mb-1">{{ subject.name }}</h2>
+          <div class="small text-muted mb-2">{{ subject.credits }} credits · {{ subject.department.code }}</div>
+          <div class="small mb-3"><i class="bi bi-person-workspace me-1"></i> Faculty: <strong>{{ subject.display_teacher }}</strong></div>
+
+          {% if item.total > 0 %}
+            <div class="mb-3">
+              <div class="d-flex justify-content-between small mb-1">
+                <span class="text-muted">Official Attendance</span>
+                <span class="fw-semibold">{{ item.attended }}/{{ item.total }} sessions</span>
+              </div>
+              <div class="progress" style="height:6px;">
+                <div class="progress-bar {% if item.is_below_threshold %}bg-danger{% else %}bg-success{% endif %}" style="width: {{ item.percentage|default:0 }}%;"></div>
+              </div>
+            </div>
+          {% endif %}
+
+          {% if item.linked_courses %}
+            <div class="bg-light rounded-3 p-2 border mb-3 mt-auto">
+              <div class="small fw-semibold text-primary mb-1"><i class="bi bi-collection-play me-1"></i>Recommended CampusFlow Course(s)</div>
+              {% for lc in item.linked_courses %}
+                <div class="d-flex justify-content-between align-items-center small py-1">
+                  <span class="text-truncate me-2">{{ lc.course.title }}</span>
+                  {% if lc.enrolment %}
+                    <a href="{% url 'courses:learn' lc.course.pk %}" class="badge badge-success-soft text-decoration-none">
+                      Continue ({{ lc.enrolment.completion_percentage }}%)
+                    </a>
+                  {% else %}
+                    <a href="{% url 'courses:detail' lc.course.pk %}" class="badge badge-soft text-decoration-none">View / Enrol</a>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </div>
+        <div class="card-footer bg-white d-flex flex-wrap gap-2">
+          <a class="btn btn-sm btn-cf-outline" href="{% url 'materials:subject' subject.pk %}"><i class="bi bi-folder2-open me-1"></i>Materials &amp; Hub</a>
+          <a class="btn btn-sm btn-outline-secondary" href="{% url 'assessments:subject' subject.pk %}"><i class="bi bi-clipboard2-check me-1"></i>Practice tests</a>
+        </div>
+      </div>
+    </div>
+    {% endwith %}
+  {% empty %}
+    <div class="col-12">
+      <div class="card">
+        <div class="empty-state">
+          <i class="bi bi-journal-x"></i>
+          <div>No subjects are mapped to your profile yet. Please contact the administration.</div>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "academics/_list_base.html" %}
+{% block list_actions %}
+  <a href="{% url 'academics:curriculum_import' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-upload"></i> Import CSV</a>
+  <a href="{% url 'academics:subject_create' %}" class="btn btn-nhce btn-sm"><i class="bi bi-plus-lg"></i> Add subject</a>
+{% endblock %}
+{% block list_head %}<th>Code</th><th>Name</th><th>Programme</th><th>Sem</th><th>Type</th><th>Credits</th><th>Teacher</th>{% endblock %}
+{% block list_rows %}
+  {% for subject in objects %}
+    <tr>
+      <td class="fw-semibold">{{ subject.code }}</td>
+      <td>{{ subject.name }}</td>
+      <td class="small text-muted">{{ subject.programme.code }}</td>
+      <td>{{ subject.semester.number }}</td>
+      <td><span class="badge badge-navyish">{{ subject.get_subject_type_display }}</span></td>
+      <td>{{ subject.credits }}</td>
+      <td>{{ subject.display_teacher }}</td>
+      <td class="text-end">
+        <a class="btn btn-sm btn-nhce-outline" href="{% url 'academics:subject_edit' subject.pk %}" title="Edit"><i class="bi bi-pencil"></i></a>
+        {% url 'academics:subject_delete' subject.pk as delete_url %}
+        {% include "academics/_delete_form.html" with delete_url=delete_url confirm_text="Delete this subject?" %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="8" class="text-center text-muted py-4">No subjects yet. Add one or import a curriculum CSV.</td></tr>
+  {% endfor %}
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "academics/_list_base.html" %}
+{% block list_actions %}<a href="{% url 'academics:semester_create' %}" class="btn btn-nhce btn-sm"><i class="bi bi-plus-lg"></i> Add semester</a>{% endblock %}
+{% block list_head %}<th>Programme</th><th>Number</th><th>Label</th>{% endblock %}
+{% block list_rows %}
+  {% for semester in objects %}
+    <tr>
+      <td class="fw-semibold">{{ semester.programme.code }}</td>
+      <td>{{ semester.number }}</td>
+      <td>{{ semester.label|default:"—" }}</td>
+      <td class="text-end">
+        <a class="btn btn-sm btn-nhce-outline" href="{% url 'academics:semester_edit' semester.pk %}" title="Edit"><i class="bi bi-pencil"></i></a>
+        {% url 'academics:semester_delete' semester.pk as delete_url %}
+        {% include "academics/_delete_form.html" with delete_url=delete_url confirm_text="Delete this semester?" %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="4" class="text-center text-muted py-4">No semesters yet.</td></tr>
+  {% endfor %}
+{% endblock %}

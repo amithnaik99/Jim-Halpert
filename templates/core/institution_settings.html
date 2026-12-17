@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Institution Branding{% endblock %}
+{% block content %}
+<h1 class="h3 page-title mb-3">Institution Branding &amp; Settings</h1>
+<div class="card">
+  <div class="card-body">
+    <div class="mb-3 d-flex align-items-center gap-3">
+      {% if institution.logo %}
+        <img src="{{ institution.logo.url }}" alt="{{ institution_short_name }} logo" class="nhce-logo-preview">
+        <span class="text-muted small">Current logo — shown in the navbar, footer, landing page and login screen.</span>
+      {% else %}
+        <span class="nhce-brand-mark">{{ institution_short_name|slice:":2" }}</span>
+        <span class="text-muted small">No logo uploaded yet. Upload one below to show it everywhere.</span>
+      {% endif %}
+    </div>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="row g-3">
+        {% for field in form %}
+          <div class="col-md-6">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+            {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+      <div class="alert alert-info small mt-3">
+        The anonymous complaint link is used by every student dashboard. Leave it blank to use the
+        environment default. When set to the placeholder it stays disabled.
+      </div>
+      <button class="btn btn-nhce" type="submit"><i class="bi bi-check2"></i> Save settings</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

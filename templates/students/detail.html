@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ student.full_name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="{% url 'students:manage' %}">Students</a></li>
+  <li class="breadcrumb-item active">{{ student.usn }}</li>
+</ol></nav>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-body">
+        <h1 class="h4 mb-0">{{ student.full_name }}</h1>
+        <div class="text-muted">USN {{ student.usn }}</div>
+        <hr>
+        <dl class="row mb-0 small">
+          <dt class="col-5">Programme</dt><dd class="col-7">{{ student.programme|default:"—" }}</dd>
+          <dt class="col-5">Department</dt><dd class="col-7">{{ student.department|default:"—" }}</dd>
+          <dt class="col-5">Branch</dt><dd class="col-7">{{ student.branch|default:"—" }}</dd>
+          <dt class="col-5">Scheme</dt><dd class="col-7">{{ student.academic_scheme|default:"—" }}</dd>
+          <dt class="col-5">Batch</dt><dd class="col-7">{{ student.admission_batch|default:"—" }}</dd>
+          <dt class="col-5">Semester</dt><dd class="col-7">{{ student.semester|default:"—" }}</dd>
+          <dt class="col-5">Section</dt><dd class="col-7">{{ student.section.name|default:"—" }}</dd>
+          <dt class="col-5">Email</dt><dd class="col-7">{{ student.email|default:"—" }}</dd>
+          <dt class="col-5">Phone</dt><dd class="col-7">{{ student.phone|default:"—" }}</dd>
+          <dt class="col-5">Guardian</dt><dd class="col-7">{{ student.guardian_name|default:"—" }} {{ student.guardian_contact }}</dd>
+        </dl>
+      </div>
+    </div>
+    {% if fee_record %}
+    <div class="card mt-3">
+      <div class="card-body">
+        <h2 class="h6 text-uppercase text-muted">Fees</h2>
+        <div class="d-flex justify-content-between"><span>Total</span><strong>₹{{ fee_record.total_fees }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Paid</span><strong class="text-success">₹{{ fee_record.paid_fees }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Pending</span><strong class="text-danger">₹{{ fee_record.pending_fees }}</strong></div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card mb-3">
+      <div class="card-header">Registered subjects</div>
+      <ul class="list-group list-group-flush">
+        {% for subject in subjects %}
+          <li class="list-group-item d-flex justify-content-between">
+            <span><span class="badge badge-navyish">{{ subject.code }}</span> {{ subject.name }}</span>
+            <span class="small text-muted">{{ subject.display_teacher }}</span>
+          </li>
+        {% empty %}<li class="list-group-item text-muted">No subjects assigned.</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header">Payments</div>
+      <ul class="list-group list-group-flush">
+        {% for txn in transactions %}
+          <li class="list-group-item d-flex justify-content-between">
+            <span class="small">{{ txn.receipt_number }} · {{ txn.get_method_display }}</span>
+            <span>{% if txn.status == 'success' %}<span class="badge text-bg-success">₹{{ txn.amount }}</span>{% else %}<span class="badge text-bg-secondary">{{ txn.get_status_display }}</span>{% endif %}</span>
+          </li>
+        {% empty %}<li class="list-group-item text-muted">No transactions.</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-header">Documents</div>
+      <ul class="list-group list-group-flush">
+        {% for doc in documents %}
+          <li class="list-group-item d-flex justify-content-between">
+            <span>{{ doc.document_type.name }}</span><span class="badge badge-soft">{{ doc.get_status_display }}</span>
+          </li>
+        {% empty %}<li class="list-group-item text-muted">No documents uploaded.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

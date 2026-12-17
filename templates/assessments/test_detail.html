@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ test.title }}{% endblock %}
+{% block content %}
+<div class="mb-3">
+  <h1 class="h3 page-title mb-1">{{ test.title }}</h1>
+  <div class="text-muted small">
+    <span class="badge badge-navyish">{{ test.subject.code }}</span>
+    {{ test.subject.name }} · Max marks {{ test.max_marks }}
+    {% if test.due_date %} · Due {{ test.due_date|date:"d M Y, H:i" }}{% endif %}
+  </div>
+</div>
+
+<div class="alert alert-info d-flex gap-2 align-items-start" role="alert">
+  <i class="bi bi-info-circle-fill"></i>
+  <div>
+    <strong>This is a practice test, not an official university exam.</strong>
+    Any marks you receive here are for practice and self-assessment only and are
+    <strong>separate from your official university results</strong>.
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-file-earmark-text"></i> Question paper</div>
+      <div class="card-body">
+        {% if test.description %}<p class="mb-3">{{ test.description }}</p>{% endif %}
+        <div class="small text-muted mb-3">
+          {% if test.published_by %}Published by {{ test.published_by.full_name }}{% endif %}
+        </div>
+        <a class="btn btn-nhce-outline" href="{{ test.paper_file.url }}" target="_blank" rel="noopener"><i class="bi bi-download"></i> Download paper</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><i class="bi bi-upload"></i> Submit your answer</div>
+      <div class="card-body">
+        <form method="post" action="{% url 'assessments:submit' test.pk %}" enctype="multipart/form-data">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label" for="answer_file">Answer file (PDF only)</label>
+            <input type="file" name="answer_file" id="answer_file" accept="application/pdf,.pdf" class="form-control" required>
+            <div class="form-text">Upload a single PDF containing your answers.</div>
+          </div>
+          <button class="btn btn-nhce" type="submit">
+            <i class="bi bi-send"></i> {% if submission %}Resubmit answer{% else %}Submit answer{% endif %}
+          </button>
+          {% if submission %}
+            <span class="small text-muted ms-2">Resubmitting replaces your previous answer and reopens the review.</span>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-clipboard-check"></i> Your submission</div>
+      <div class="card-body">
+        {% if submission %}
+          <dl class="row small mb-0">
+            <dt class="col-5">Status</dt>
+            <dd class="col-7"><span class="badge text-bg-secondary">{{ submission.get_status_display }}</span></dd>
+            <dt class="col-5">Submitted</dt>
+            <dd class="col-7">{{ submission.submitted_at|date:"d M Y, H:i" }}</dd>
+            <dt class="col-5">Answer file</dt>
+            <dd class="col-7"><a href="{{ submission.answer_file.url }}" target="_blank" rel="noopener">Download</a></dd>
+            {% if submission.status == 'reviewed' %}
+              <dt class="col-5">Practice marks</dt>
+              <dd class="col-7 fw-semibold">{{ submission.marks_awarded }} / {{ test.max_marks }}</dd>
+              <dt class="col-5">Feedback</dt>
+              <dd class="col-7">{{ submission.feedback|default:"—" }}</dd>
+              <dt class="col-5">Reviewed</dt>
+              <dd class="col-7">{{ submission.reviewed_at|date:"d M Y, H:i" }}</dd>
+            {% else %}
+              <dt class="col-5">Practice marks</dt>
+              <dd class="col-7 text-muted">Not reviewed yet</dd>
+            {% endif %}
+          </dl>
+        {% else %}
+          <p class="text-muted mb-0">You have not submitted an answer for this practice test yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mt-3">
+  <a class="btn btn-outline-secondary" href="{% url 'assessments:subject' test.subject.pk %}">Back to practice tests</a>
+</div>
+{% endblock %}

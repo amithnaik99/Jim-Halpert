@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Hostel{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">Hostel</h1>
+    <p class="text-muted mb-0">Browse buildings, rooms and facilities, then apply for a room.</p>
+  </div>
+  <div class="d-flex gap-2">
+    {% if user.is_student %}
+      <a href="{% url 'hostel:my_applications' %}" class="btn btn-nhce"><i class="bi bi-clipboard2-check"></i> My applications</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="alert alert-info d-flex align-items-start gap-2" role="alert">
+  <i class="bi bi-info-circle"></i>
+  <div>
+    <strong>Hostel fee information</strong> — your yearly hostel fee is the room rent shown below plus the mess charges for the chosen building. Rent is billed per academic year.
+  </div>
+</div>
+
+{% for building in buildings %}
+<div class="card mb-4">
+  <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span><i class="bi bi-house-heart"></i> {{ building.name }}</span>
+    <span class="badge badge-navyish">{{ building.get_hostel_type_display }}</span>
+  </div>
+  <div class="row g-0">
+    {% if building.photo %}
+    <div class="col-md-3">
+      <img src="{{ building.photo.url }}" alt="{{ building.name }}" class="img-fluid rounded-start h-100" style="object-fit:cover;">
+    </div>
+    {% endif %}
+    <div class="col">
+      <div class="card-body">
+        {% if building.description %}<p class="mb-2">{{ building.description }}</p>{% endif %}
+        <div class="row g-3 small">
+          <div class="col-md-6">
+            <div class="text-uppercase text-muted fw-semibold">Facilities</div>
+            <div>{{ building.facilities|default:"—"|linebreaksbr }}</div>
+          </div>
+          <div class="col-md-6">
+            <div class="text-uppercase text-muted fw-semibold">Rules</div>
+            <div>{{ building.rules|default:"—"|linebreaksbr }}</div>
+          </div>
+          <div class="col-md-6">
+            <div class="text-uppercase text-muted fw-semibold">Mess timings</div>
+            <div>{{ building.mess_timings|default:"—" }}</div>
+            <div class="text-uppercase text-muted fw-semibold mt-2">Mess charges</div>
+            <div>₹{{ building.mess_charges }} per year</div>
+          </div>
+          <div class="col-md-6">
+            <div class="text-uppercase text-muted fw-semibold">Warden contact</div>
+            <div>{{ building.warden_name|default:"—" }}{% if building.warden_contact %} · {{ building.warden_contact }}{% endif %}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="table-responsive border-top">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>Room</th><th>Type</th><th>Beds available</th><th>Rent / year</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for room in building.rooms.all %}
+        <tr>
+          <td class="fw-semibold">
+            {{ room.room_number }}
+            {% if room.photo %}<a href="{{ room.photo.url }}" target="_blank" class="ms-1 small text-decoration-none"><i class="bi bi-image"></i></a>{% endif %}
+          </td>
+          <td>{{ room.get_room_type_display }}</td>
+          <td>
+            {% if room.beds_available > 0 %}
+              <span class="badge text-bg-success">{{ room.beds_available }} free</span>
+            {% else %}
+              <span class="badge text-bg-secondary">Full</span>
+            {% endif %}
+          </td>
+          <td>₹{{ room.rent_per_year }}</td>
+          <td class="text-end">
+            {% if not room.is_available %}
+              <span class="badge text-bg-secondary">Not available</span>
+            {% elif room.id in approved_ids %}
+              <span class="badge text-bg-success">Allotted</span>
+            {% elif room.id in pending_ids %}
+              <span class="badge text-bg-warning">Pending</span>
+            {% elif room.id in rejected_ids %}
+              <span class="badge text-bg-danger">Rejected</span>
+            {% elif can_apply and room.beds_available > 0 %}
+              <form method="post" action="{% url 'hostel:apply' room.pk %}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="room" value="{{ room.pk }}">
+                <button class="btn btn-sm btn-nhce">Apply</button>
+              </form>
+            {% else %}
+              <span class="text-muted small">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-3">No rooms configured for this building yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% empty %}
+<div class="card"><div class="card-body text-center text-muted py-5">No hostel buildings are available right now.</div></div>
+{% endfor %}
+{% endblock %}

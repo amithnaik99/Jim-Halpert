@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}My Documents{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="{% url 'dashboard:home' %}">Dashboard</a></li>
+  <li class="breadcrumb-item active">My Documents</li>
+</ol></nav>
+
+<h1 class="h3 page-title mb-3">My Documents</h1>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-upload"></i> Upload a document</div>
+      <div class="card-body">
+        <form method="post" action="{% url 'documents:upload' %}" enctype="multipart/form-data" class="row g-3">
+          {% csrf_token %}
+          {% for field in form %}
+            <div class="col-12">
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+          {% endfor %}
+          {% for error in form.non_field_errors %}<div class="col-12 text-danger small">{{ error }}</div>{% endfor %}
+          <div class="col-12">
+            <button class="btn btn-nhce" type="submit"><i class="bi bi-check2"></i> Upload</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% if required_types %}
+    <div class="card mt-3">
+      <div class="card-header"><i class="bi bi-exclamation-circle"></i> Required documents</div>
+      <ul class="list-group list-group-flush">
+        {% for t in required_types %}
+          <li class="list-group-item small">{{ t.name }}{% if t.description %} <span class="text-muted">· {{ t.description }}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-folder2-open"></i> My submissions</div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>Document</th><th>Status</th><th>Uploaded</th><th class="text-end">File</th></tr></thead>
+          <tbody>
+            {% for doc in submissions %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ doc.document_type.name }}</div>
+                  {% if doc.title %}<div class="small text-muted">{{ doc.title }}</div>{% endif %}
+                </td>
+                <td>
+                  {% if doc.status == 'approved' %}<span class="badge text-bg-success">{{ doc.get_status_display }}</span>
+                  {% elif doc.status == 'needs_correction' %}<span class="badge text-bg-danger">{{ doc.get_status_display }}</span>
+                  {% elif doc.status == 'under_review' %}<span class="badge badge-navyish">{{ doc.get_status_display }}</span>
+                  {% else %}<span class="badge badge-soft">{{ doc.get_status_display }}</span>{% endif %}
+                </td>
+                <td class="small text-muted">{{ doc.uploaded_at|date:"d M Y" }}</td>
+                <td class="text-end">
+                  {% if doc.file %}<a class="btn btn-sm btn-nhce-outline" href="{{ doc.file.url }}" target="_blank" rel="noopener">View</a>{% endif %}
+                </td>
+              </tr>
+              {% if doc.remarks %}
+                <tr><td colspan="4" class="small text-muted bg-light">Remarks: {{ doc.remarks }}</td></tr>
+              {% endif %}
+            {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-4">No documents uploaded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

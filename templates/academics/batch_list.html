@@ -1,0 +1,20 @@
+{% extends "academics/_list_base.html" %}
+{% block list_actions %}<a href="{% url 'academics:batch_create' %}" class="btn btn-nhce btn-sm"><i class="bi bi-plus-lg"></i> Add batch</a>{% endblock %}
+{% block list_head %}<th>Name</th><th>Admission year</th><th>Scheme</th><th>Status</th>{% endblock %}
+{% block list_rows %}
+  {% for batch in objects %}
+    <tr>
+      <td class="fw-semibold">{{ batch.name }}</td>
+      <td>{{ batch.admission_year }}</td>
+      <td>{{ batch.scheme.name }}</td>
+      <td>{% if batch.is_active %}<span class="badge badge-soft">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+      <td class="text-end">
+        <a class="btn btn-sm btn-nhce-outline" href="{% url 'academics:batch_edit' batch.pk %}" title="Edit"><i class="bi bi-pencil"></i></a>
+        {% url 'academics:batch_delete' batch.pk as delete_url %}
+        {% include "academics/_delete_form.html" with delete_url=delete_url confirm_text="Delete this admission batch?" %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="text-center text-muted py-4">No admission batches yet.</td></tr>
+  {% endfor %}
+{% endblock %}

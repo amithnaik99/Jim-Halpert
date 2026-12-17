@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Review Document{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="{% url 'documents:review_queue' %}">Review queue</a></li>
+  <li class="breadcrumb-item active">{{ submission.student.usn }}</li>
+</ol></nav>
+
+<h1 class="h3 page-title mb-3">Review Document</h1>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-body">
+        <h2 class="h5 mb-1">{{ submission.document_type.name }}</h2>
+        <div class="text-muted small mb-3">{{ submission.student.full_name }} · USN {{ submission.student.usn }}</div>
+        <dl class="row mb-0 small">
+          <dt class="col-5">Title</dt><dd class="col-7">{{ submission.title|default:"—" }}</dd>
+          <dt class="col-5">Current status</dt><dd class="col-7"><span class="badge badge-soft">{{ submission.get_status_display }}</span></dd>
+          <dt class="col-5">Uploaded</dt><dd class="col-7">{{ submission.uploaded_at|date:"d M Y, H:i" }}</dd>
+          <dt class="col-5">Reviewed by</dt><dd class="col-7">{{ submission.reviewed_by|default:"—" }}</dd>
+        </dl>
+      </div>
+      {% if submission.file %}
+      <div class="card-footer"><a class="btn btn-nhce-outline btn-sm" href="{{ submission.file.url }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Open file</a></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header">Decision</div>
+      <div class="card-body">
+        <form method="post" class="row g-3">
+          {% csrf_token %}
+          {% for field in form %}
+            <div class="col-12">
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+          {% endfor %}
+          {% for error in form.non_field_errors %}<div class="col-12 text-danger small">{{ error }}</div>{% endfor %}
+          <div class="col-12 d-flex gap-2">
+            <button class="btn btn-nhce" type="submit"><i class="bi bi-check2"></i> Save review</button>
+            <a class="btn btn-outline-secondary" href="{% url 'documents:review_queue' %}">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

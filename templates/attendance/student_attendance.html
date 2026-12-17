@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+{% block title %}My Attendance & Calendar{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">Attendance &amp; Monthly Calendar</h1>
+    <div class="text-muted small">
+      {{ student.full_name }} ({{ student.usn }}) · Official classroom attendance (holidays are excluded from conducted classes)
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'attendance:medical_leave_list' %}" class="btn btn-cf"><i class="bi bi-file-medical"></i> Medical Leaves</a>
+    <a href="{% url 'attendance:my_timetable' %}" class="btn btn-cf-outline"><i class="bi bi-calendar3"></i> View Timetable</a>
+    <a href="{% url 'dashboard:student' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Dashboard</a>
+  </div>
+</div>
+
+<!-- Shortage Alerts -->
+{% if summary.alerts %}
+  <div class="alert alert-warning border-warning-subtle shadow-sm mb-4" role="alert">
+    <div class="d-flex align-items-start gap-3">
+      <i class="bi bi-exclamation-triangle-fill fs-4 text-warning mt-1"></i>
+      <div class="flex-grow-1">
+        <h2 class="h6 fw-bold mb-1">Attendance Shortage Alert (Below 75% Requirement)</h2>
+        <div class="row g-2 mt-1">
+          {% for alert in summary.alerts %}
+            <div class="col-md-6">
+              <div class="bg-white rounded-3 p-2 border border-warning-subtle small">
+                <div class="d-flex justify-content-between fw-semibold">
+                  <span>{{ alert.subject.code }} · {{ alert.subject.name }}</span>
+                  <span class="text-danger">{{ alert.percentage_display }}</span>
+                </div>
+                {% if alert.is_recoverable %}
+                  <div class="text-muted mt-1">
+                    Attend the next <strong>{{ alert.classes_needed }} consecutive class(es)</strong> to reach 75%.
+                  </div>
+                {% else %}
+                  <div class="text-danger mt-1">
+                    <strong>Critical semester-end warning:</strong> Needs {{ alert.classes_needed }} classes,
+                    only {{ alert.remaining_planned }} planned left (max {{ alert.max_achievable_pct }}%).
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+<!-- KPI Strip -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Overall Attendance</div>
+      <div class="stat-value {% if summary.overall.is_below_threshold %}text-danger{% elif summary.overall.total %}text-success{% endif %}">
+        {{ summary.overall.percentage_display }}
+      </div>
+      <div class="small text-muted">Minimum required: 75.0%</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Classes Attended</div>
+      <div class="stat-value">{{ summary.overall.attended }}</div>
+      <div class="small text-muted">{{ summary.overall.present }} Present + {{ summary.overall.on_duty }} On Duty</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Classes Missed</div>
+      <div class="stat-value text-danger">{{ summary.overall.missed }}</div>
+      <div class="small text-muted">Out of {{ summary.overall.total }} conducted</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card p-3">
+      <div class="stat-label">Subjects Below 75%</div>
+      <div class="stat-value {% if summary.alerts %}text-warning{% else %}text-success{% endif %}">{{ summary.alerts|length }}</div>
+      <div class="small text-muted">Across {{ summary.subjects|length }} subjects</div>
+    </div>
+  </div>
+</div>
+
+<!-- Monthly Attendance Calendar + Click-to-Inspect Day Panel -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-bold"><i class="bi bi-calendar-month text-primary me-1"></i> {{ calendar_data.month_label }}</span>
+        <div class="btn-group btn-group-sm">
+          <a href="?year={{ calendar_data.prev_year }}&month={{ calendar_data.prev_month }}" class="btn btn-outline-secondary">
+            <i class="bi bi-chevron-left"></i> Prev
+          </a>
+          <a href="{% url 'attendance:my_attendance' %}" class="btn btn-outline-secondary">Today</a>
+          <a href="?year={{ calendar_data.next_year }}&month={{ calendar_data.next_month }}" class="btn btn-outline-secondary">
+            Next <i class="bi bi-chevron-right"></i>
+          </a>
+        </div>
+      </div>
+      <div class="card-body">
+        <!-- Legend -->
+        <div class="d-flex flex-wrap gap-3 small mb-3 pb-2 border-bottom">
+          <span><span class="cf-cal-dot" style="background:#dcfce7;border:1px solid #86efac;"></span> Present / Approved Leave</span>
+          <span><span class="cf-cal-dot" style="background:#fee2e2;border:1px solid #fca5a5;"></span> Absent / Rejected Leave</span>
+          <span><span class="cf-cal-dot" style="background:#0f172a;border:1px solid #020617;"></span> Pending / Under Review</span>
+          <span><span class="cf-cal-dot" style="background:#fef9c3;border:1px solid #fde047;"></span> Holiday</span>
+          <span><span class="cf-cal-dot" style="background:#f8fafc;border:1px solid #e2e8f0;"></span> No Scheduled Class</span>
+        </div>
+
+        <div class="cf-cal-grid mb-1">
+          <div class="cf-cal-head">Sun</div>
+          <div class="cf-cal-head">Mon</div>
+          <div class="cf-cal-head">Tue</div>
+          <div class="cf-cal-head">Wed</div>
+          <div class="cf-cal-head">Thu</div>
+          <div class="cf-cal-head">Fri</div>
+          <div class="cf-cal-head">Sat</div>
+        </div>
+
+        <div class="cf-cal-grid">
+          {% for week in calendar_data.weeks %}
+            {% for cell in week %}
+              {% if not cell.in_month %}
+                <div class="cf-cal-empty"></div>
+              {% else %}
+                <button type="button"
+                        class="cf-cal-cell cf-cal-{{ cell.color }} {% if cell.is_today %}border-2 border-primary{% endif %}"
+                        data-cal-date="{{ cell.iso }}">
+                  <div class="d-flex justify-content-between align-items-center w-100">
+                    <span class="fw-bold small">{{ cell.day_num }}</span>
+                    {% if cell.is_today %}<span class="badge bg-primary" style="font-size:.6rem;">Today</span>{% endif %}
+                  </div>
+                  {% if cell.badge_label %}
+                    <div class="fw-semibold text-truncate w-100" style="font-size:.68rem;">
+                      {{ cell.badge_label }}{% if cell.record_count > 1 %} ({{ cell.record_count }}){% endif %}
+                    </div>
+                  {% endif %}
+                </button>
+              {% endif %}
+            {% endfor %}
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Day Details Panel -->
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-card-list text-primary me-1"></i> Selected Date Details</div>
+      <div class="card-body" id="calDayDetailsPanel">
+        <div class="text-muted small">Click any date on the calendar to inspect subject-wise attendance or holiday details.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Subject-wise Breakdown -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-bar-chart-line me-1"></i> Subject-wise Attendance Breakdown</div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Subject</th>
+              <th>Attended / Total</th>
+              <th style="min-width:150px;">Progress</th>
+              <th>Status &amp; Recovery</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in summary.subjects %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ row.subject.code }} · {{ row.subject.name }}</div>
+                  <div class="small text-muted">{{ row.subject.display_teacher }}</div>
+                </td>
+                <td class="text-nowrap">
+                  <strong>{{ row.attended }}</strong> / {{ row.total }}
+                  <div class="small text-muted">P: {{ row.present }} · OD: {{ row.on_duty }} · ML: {{ row.medical_leave }} · A: {{ row.absent }}</div>
+                </td>
+                <td>
+                  <div class="d-flex justify-content-between small fw-semibold mb-1">
+                    <span>{{ row.percentage_display }}</span>
+                    <span class="text-muted">75%</span>
+                  </div>
+                  <div class="progress" style="height:8px;">
+                    <div class="progress-bar {% if row.status_key == 'critical' %}bg-danger{% elif row.is_below_threshold %}bg-warning{% else %}bg-success{% endif %}"
+                         style="width: {{ row.percentage|default:0 }}%;"></div>
+                  </div>
+                </td>
+                <td class="small">
+                  {% if row.total == 0 %}
+                    <span class="badge bg-light text-muted border">No sessions yet</span>
+                  {% elif row.is_below_threshold %}
+                    <span class="badge badge-danger-soft mb-1">{{ row.status_label }}</span>
+                    <div class="text-muted">Need <strong>{{ row.classes_needed }}</strong> next classes</div>
+                  {% else %}
+                    <span class="badge badge-success-soft mb-1">On Track</span>
+                    <div class="text-muted">Safe margin: {{ row.safe_margin }}</div>
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-4">No subjects mapped yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-pie-chart me-1"></i> Subject Attendance Chart</div>
+      <div class="card-body d-flex flex-column justify-content-center">
+        {% if summary.subjects %}
+          <canvas id="studentAttendanceChart" height="230"></canvas>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const DAY_DETAILS = {{ day_details_json|safe }};
+const panel = document.getElementById("calDayDetailsPanel");
+
+function renderDayDetails(iso) {
+  const info = DAY_DETAILS[iso];
+  if (!panel || !info) return;
+
+  document.querySelectorAll(".cf-cal-cell").forEach(btn => {
+    btn.classList.toggle("cf-cal-selected", btn.getAttribute("data-cal-date") === iso);
+  });
+
+  let html = `<h2 class="h6 fw-bold mb-3">${info.date_display}</h2>`;
+  if (info.type === "holiday") {
+    html += `<div class="p-3 rounded-3 border" style="background:#fef9c3;border-color:#fde047;">
+      <div class="fw-bold text-dark"><i class="bi bi-sun me-1"></i> Holiday: ${info.holiday_title}</div>
+      ${info.holiday_description ? `<div class="small text-muted mt-1">${info.holiday_description}</div>` : ""}
+      <div class="small text-muted mt-2">Holidays are not counted as conducted classes.</div>
+    </div>`;
+  } else if (info.type === "classes" && info.entries.length) {
+    html += `<div class="d-grid gap-2">`;
+    info.entries.forEach(e => {
+      const badgeCls = e.status === "absent" ? "badge-danger-soft" : (e.status === "medical_leave" ? "badge-success-soft" : (e.status === "on_duty" ? "badge-teal-soft" : "badge-success-soft"));
+      let leaveHtml = "";
+      if (e.leave_request) {
+        const lr = e.leave_request;
+        const lrCls = lr.status === "approved" ? "badge-success-soft" : (lr.status === "rejected" || lr.status === "expired" ? "badge-danger-soft" : "bg-dark text-white");
+        leaveHtml = `<div class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center gap-2">
+          <span class="badge ${lrCls}">Medical Leave: ${lr.status_label}</span>
+          <a href="/attendance/medical-leave/${lr.id}/" class="small fw-semibold">View Request →</a>
+        </div>`;
+      } else if (e.can_apply_leave) {
+        leaveHtml = `<div class="mt-2 pt-2 border-top">
+          <a href="/attendance/medical-leave/apply/?record=${e.record_id}" class="btn btn-sm btn-cf w-100">
+            <i class="bi bi-file-medical me-1"></i>Apply Medical Leave
+          </a>
+        </div>`;
+      }
+      html += `<div class="border rounded-3 p-2 bg-light">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div>
+            <div class="fw-semibold small">${e.subject_code} · ${e.subject_name}</div>
+            <div class="text-muted" style="font-size:.75rem;">${e.session_label} · ${e.teacher}</div>
+          </div>
+          <span class="badge ${badgeCls}">${e.status_label}</span>
+        </div>
+        ${leaveHtml}
+      </div>`;
+    });
+    html += `</div>`;
+  } else {
+    html += `<div class="text-muted small py-3"><i class="bi bi-calendar-minus me-1"></i> No classes conducted on this date.</div>`;
+  }
+  panel.innerHTML = html;
+}
+
+document.querySelectorAll(".cf-cal-cell").forEach(btn => {
+  btn.addEventListener("click", () => renderDayDetails(btn.getAttribute("data-cal-date")));
+});
+if (DAY_DETAILS["{{ today_iso }}"]) {
+  renderDayDetails("{{ today_iso }}");
+} else {
+  const firstKey = Object.keys(DAY_DETAILS)[0];
+  if (firstKey) renderDayDetails(firstKey);
+}
+
+const attCanvas = document.getElementById("studentAttendanceChart");
+if (attCanvas) {
+  new Chart(attCanvas, {
+    type: "bar",
+    data: {
+      labels: {{ chart_labels_json|safe }},
+      datasets: [{
+        label: "Attendance %",
+        data: {{ chart_percentages_json|safe }},
+        backgroundColor: {{ chart_colors_json|safe }},
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      scales: { y: { beginAtZero: true, max: 100, ticks: { callback: v => v + "%" } } },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+</script>
+{% endblock %}

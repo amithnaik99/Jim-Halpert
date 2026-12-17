@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Digital Student ID{% endblock %}
+{% block content %}
+<h1 class="h3 page-title mb-3">Digital Student ID</h1>
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="digital-id p-4">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="fw-bold">{{ institution_name }}</div>
+          <div class="small opacity-75">{{ institution_address }}</div>
+        </div>
+        {% if institution.logo %}
+          <img src="{{ institution.logo.url }}" alt="{{ institution_short_name }} logo" class="nhce-brand-logo">
+        {% else %}
+          <span class="nhce-brand-mark">{{ institution_short_name|slice:":2" }}</span>
+        {% endif %}
+      </div>
+      <hr class="border-light opacity-25">
+      <div class="d-flex gap-3 align-items-center">
+        {% if student.profile_photo %}
+          <img src="{{ student.profile_photo.url }}" width="92" height="92" class="rounded-3" style="object-fit:cover" alt="photo">
+        {% else %}
+          <div class="rounded-3 bg-light text-navy d-flex align-items-center justify-content-center" style="width:92px;height:92px;">
+            <i class="bi bi-person" style="font-size:2.4rem;color:#0b2545"></i>
+          </div>
+        {% endif %}
+        <div>
+          <div class="h5 mb-0">{{ student.full_name }}</div>
+          <div class="small opacity-75">USN: {{ student.usn }}</div>
+          <div class="small opacity-75">{{ student.programme|default:"—" }}</div>
+          <div class="small opacity-75">Sem {{ student.semester.number|default:"—" }} · Section {{ student.section.name|default:"—" }}</div>
+        </div>
+      </div>
+      <div class="d-flex justify-content-between align-items-end mt-3">
+        <div class="small opacity-75">{{ student.department|default:"—" }}</div>
+        <img src="{% url 'students:digital_id_qr' %}" width="96" height="96" class="bg-white rounded-2 p-1" alt="QR">
+      </div>
+    </div>
+    <div class="mt-3 d-flex gap-2">
+      <button class="btn btn-nhce" onclick="window.print()"><i class="bi bi-download"></i> Download / Print</button>
+      <a class="btn btn-outline-secondary" href="{% url 'dashboard:student' %}">Back to dashboard</a>
+    </div>
+    <div class="form-text mt-2">Digital ID: {{ student.digital_id }}</div>
+  </div>
+</div>
+{% endblock %}

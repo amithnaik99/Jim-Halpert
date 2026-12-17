@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}{{ course.title }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'courses:catalogue' %}">Course Catalogue</a></li>
+      <li class="breadcrumb-item active">{{ course.code }}</li>
+    </ol>
+  </nav>
+  <div class="d-flex gap-2">
+    {% if can_manage %}
+      <a href="{% url 'courses:manage_modules' course.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-layers"></i> Edit Modules &amp; Tests</a>
+      <a href="{% url 'courses:edit' course.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i> Edit Course</a>
+    {% endif %}
+    <a href="{% url 'courses:catalogue' %}" class="btn btn-sm btn-outline-secondary">Back to Catalogue</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card mb-4">
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap gap-2 mb-2">
+          <span class="badge badge-navyish">{{ course.code }}</span>
+          <span class="badge badge-soft">{{ course.get_category_display }}</span>
+          <span class="badge badge-teal-soft">{{ course.get_level_display }}</span>
+          {% if course.subject %}
+            <span class="badge bg-light text-dark border"><i class="bi bi-journal-bookmark me-1"></i>Subject: {{ course.subject.code }} — {{ course.subject.name }}</span>
+          {% endif %}
+        </div>
+        <h1 class="h3 page-title mb-2">{{ course.title }}</h1>
+        <p class="text-muted mb-3">{{ course.short_description }}</p>
+        <div class="small text-muted d-flex flex-wrap gap-4 pb-3 border-bottom mb-3">
+          <span><i class="bi bi-layers me-1"></i> {{ modules|length }} Sequential Modules</span>
+          <span><i class="bi bi-clock me-1"></i> {{ course.duration_hours }} Hours</span>
+          <span><i class="bi bi-people me-1"></i> {{ course.enrolled_count }} Enrolled</span>
+          <span><i class="bi bi-door-open me-1"></i> {{ course.availability_label }}</span>
+        </div>
+
+        <h2 class="h6 fw-bold text-uppercase text-muted">Course Description</h2>
+        <p class="mb-4" style="white-space: pre-line;">{{ course.description }}</p>
+
+        <h2 class="h6 fw-bold text-uppercase text-muted">Learning Objectives</h2>
+        <ul class="list-unstyled mb-0">
+          {% for obj in course.objective_list %}
+            <li class="mb-2 d-flex align-items-start gap-2">
+              <i class="bi bi-check-circle-fill text-success mt-1"></i>
+              <span>{{ obj }}</span>
+            </li>
+          {% empty %}
+            <li class="text-muted">Structured skill and curriculum mastery.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <!-- Sequential Course Modules -->
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-list-ol me-1"></i> Sequential Modules &amp; Assessment Structure</span>
+        <span class="badge badge-navyish">{{ modules|length }} modules</span>
+      </div>
+      <div class="accordion accordion-flush" id="courseSyllabusAccordion">
+        {% for mod in modules %}
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button class="accordion-button {% if not forloop.first %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#mod{{ mod.pk }}">
+                <div class="d-flex flex-wrap align-items-center justify-content-between w-100 pe-3 gap-2">
+                  <span>
+                    <span class="badge badge-navyish me-2">Module {{ mod.order }}</span>
+                    <strong>{{ mod.title }}</strong>
+                  </span>
+                  <span class="small text-muted">
+                    {% if mod.pk in completed_module_ids %}
+                      <span class="badge badge-success-soft me-1"><i class="bi bi-check2"></i> Passed</span>
+                    {% endif %}
+                    Pass: {{ mod.passing_percentage }}% · {{ mod.time_limit_minutes }}m test
+                  </span>
+                </div>
+              </button>
+            </h2>
+            <div id="mod{{ mod.pk }}" class="accordion-collapse collapse {% if forloop.first %}show{% endif %}" data-bs-parent="#courseSyllabusAccordion">
+              <div class="accordion-body">
+                {% if mod.description %}
+                  <p class="small text-muted mb-2">{{ mod.description }}</p>
+                {% endif %}
+                <div class="small text-muted mb-2">
+                  <i class="bi bi-shield-check me-1"></i>
+                  Module flow: Study material + {{ mod.resources.count }} resource(s) → Pass {{ mod.passing_percentage }}% MCQ assessment ({{ mod.max_attempts }} attempts max).
+                </div>
+              </div>
+            </div>
+          </div>
+        {% empty %}
+          <div class="empty-state">
+            <i class="bi bi-layers"></i>
+            <div>No modules have been published for this course yet.</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar: Price, Enrolment & Instructor -->
+  <div class="col-lg-4">
+    <div class="card mb-4">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <span class="small text-uppercase text-muted fw-bold">Course Fee</span>
+          <span class="h4 fw-bold mb-0 {% if course.is_paid %}text-dark{% else %}text-success{% endif %}">{{ course.price_display }}</span>
+        </div>
+
+        {% if user.is_student %}
+          {% if enrolment %}
+            <div class="alert alert-success small mb-3">
+              <i class="bi bi-check-circle-fill me-1"></i>
+              {% if enrolment.is_completed %}
+                <strong>Course Completed!</strong> ({{ enrolment.completed_at|date:"d M Y" }})
+              {% else %}
+                Enrolled · Progress: <strong>{{ enrolment.completion_percentage }}%</strong>
+              {% endif %}
+            </div>
+            <a href="{% url 'courses:learn' course.pk %}" class="btn btn-cf w-100"><i class="bi bi-play-circle me-1"></i> Open Course Workspace</a>
+          {% elif course.is_available_for_enrolment %}
+            <p class="small text-muted mb-3">
+              Modules unlock sequentially as you complete study materials and pass each module's assessment test.
+            </p>
+            <form method="post" action="{% url 'courses:enrol' course.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-cf w-100 py-2">
+                {% if course.is_paid %}
+                  <i class="bi bi-credit-card me-1"></i> Enrol Now · {{ course.price_display }}
+                {% else %}
+                  <i class="bi bi-plus-circle me-1"></i> Enrol Now (Free)
+                {% endif %}
+              </button>
+            </form>
+          {% else %}
+            <div class="alert alert-secondary small mb-0">Enrolment is currently closed or full.</div>
+          {% endif %}
+        {% else %}
+          <p class="small text-muted mb-0">Viewing as {{ user.get_role_display }}.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-body p-4">
+        <h2 class="h6 text-uppercase text-muted fw-bold mb-3">Instructor</h2>
+        <div class="d-flex align-items-center gap-3 mb-2">
+          <div class="stat-icon bg-light border text-primary"><i class="bi bi-person-workspace"></i></div>
+          <div>
+            <div class="fw-bold">{{ course.instructor_name }}</div>
+            {% if course.instructor %}
+              <div class="small text-muted">{{ course.instructor.designation|default:"Faculty" }}</div>
+              {% if course.instructor.department %}
+                <div class="small text-muted">{{ course.instructor.department.name }}</div>
+              {% endif %}
+            {% endif %}
+          </div>
+        </div>
+        {% if course.instructor and course.instructor.email %}
+          <div class="small text-muted mt-2"><i class="bi bi-envelope me-1"></i> {{ course.instructor.email }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if course.subject %}
+      <div class="card">
+        <div class="card-body p-4">
+          <h2 class="h6 text-uppercase text-muted fw-bold mb-2">Academic Integration</h2>
+          <p class="small text-muted mb-3">Supplements subject <strong>{{ course.subject.code }} — {{ course.subject.name }}</strong>.</p>
+          <a href="{% url 'materials:subject' course.subject.pk %}" class="btn btn-sm btn-outline-secondary w-100">
+            <i class="bi bi-journal-text me-1"></i> View Subject Materials
+          </a>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

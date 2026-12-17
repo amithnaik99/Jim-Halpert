@@ -1,0 +1,4 @@
+USN,Full Name,Email,Phone Number,Programme,Programme Code,Department,Branch,Academic Scheme,Admission Batch,Academic Year,Semester,Section,Subject Codes,Total Fees,Paid Fees,Pending Fees,Guardian Name,Guardian Contact
+1XY22CS001,Aarav Sharma,aarav.sharma@xyzce.edu.in,9876500001,Computer Science & Engineering,CSE,Computer Science & Engineering,CSE,2022 Scheme,2022-2026,2025-26,3,A,22CS31;22CS32;22CSL33,200000,120000,80000,Ramesh Sharma,9845000001
+1XY22AI002,Diya Nair,diya.nair@xyzce.edu.in,9876500002,Artificial Intelligence & Machine Learning,AIML,Artificial Intelligence & Machine Learning,AI & ML,2022 Scheme,2022-2026,2025-26,3,A,22AI31;22AI32;22AIL33,210000,100000,110000,Suresh Nair,9845000002
+1XY22CS003,Vivaan Reddy,vivaan.reddy@xyzce.edu.in,9876500003,Computer Science & Engineering,CSE,Computer Science & Engineering,CSE,2022 Scheme,2022-2026,2025-26,3,B,22CS31;22CS32;22CSL33,200000,200000,0,Karthik Reddy,9845000003

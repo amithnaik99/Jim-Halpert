@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="row justify-content-center py-3">
+  <div class="col-md-7 col-lg-5">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <div class="text-center mb-4">
+          <div class="d-inline-flex align-items-center justify-content-center mb-2">
+            {% include "partials/brand_logo.html" with size="48" %}
+          </div>
+          <h1 class="h4 fw-bold mb-1">Sign in to CampusFlow</h1>
+          <p class="text-muted small mb-0">{{ institution_name }}</p>
+        </div>
+
+        <div class="btn-group w-100 mb-3" role="group">
+          <a href="?role=student" class="btn btn-sm {% if role_hint == 'student' %}btn-cf{% else %}btn-outline-secondary{% endif %}">Student</a>
+          <a href="?role=teacher" class="btn btn-sm {% if role_hint == 'teacher' %}btn-cf{% else %}btn-outline-secondary{% endif %}">Faculty</a>
+          <a href="?role=admin" class="btn btn-sm {% if role_hint == 'admin' %}btn-cf{% else %}btn-outline-secondary{% endif %}">Admin</a>
+        </div>
+
+        <form method="post" novalidate data-loading-form>
+          {% csrf_token %}
+          {{ form.role }}
+          <div class="mb-3">
+            <label class="form-label fw-medium" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+            {{ form.username }}
+            {% for e in form.username.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-medium" for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+            {{ form.password }}
+            {% for e in form.password.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+          </div>
+          <button class="btn btn-cf w-100 py-2" type="submit" data-loading-text="Signing in...">
+            <i class="bi bi-box-arrow-in-right me-1"></i> Sign in
+          </button>
+        </form>
+
+        <div class="mt-4 pt-3 border-top">
+          <div class="small fw-semibold text-muted mb-2">Demo Accounts (Quick Fill)</div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-light border demo-fill-btn" data-user="CF22CS01" data-pass="CampusFlow@123">
+              Student (Demo)
+            </button>
+            <button type="button" class="btn btn-sm btn-light border demo-fill-btn" data-user="T1001" data-pass="CampusFlow@123">
+              Faculty (T1001)
+            </button>
+            <button type="button" class="btn btn-sm btn-light border demo-fill-btn" data-user="admin" data-pass="CampusFlow@123">
+              Admin
+            </button>
+          </div>
+          <div class="form-text mt-2">
+            New CSV-imported students sign in with their <strong>USN</strong> and default password <strong>12345</strong>.
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="text-center mt-3 small">
+      <a href="{% url 'core:explore_campus' %}" class="text-decoration-none me-2">Explore Campus</a> ·
+      <a href="{% url 'core:get_help' %}" class="text-decoration-none ms-2">Get Help</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.querySelectorAll(".demo-fill-btn").forEach(function(btn) {
+  btn.addEventListener("click", function() {
+    var u = document.getElementById("id_username");
+    var p = document.getElementById("id_password");
+    if (u && p) {
+      u.value = btn.getAttribute("data-user");
+      p.value = btn.getAttribute("data-pass");
+      u.focus();
+    }
+  });
+});
+</script>
+{% endblock %}

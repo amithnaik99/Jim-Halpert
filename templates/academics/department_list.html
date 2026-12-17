@@ -1,0 +1,20 @@
+{% extends "academics/_list_base.html" %}
+{% block list_actions %}<a href="{% url 'academics:department_create' %}" class="btn btn-nhce btn-sm"><i class="bi bi-plus-lg"></i> Add department</a>{% endblock %}
+{% block list_head %}<th>Name</th><th>Code</th><th>HOD</th><th>Status</th>{% endblock %}
+{% block list_rows %}
+  {% for department in objects %}
+    <tr>
+      <td class="fw-semibold">{{ department.name }}</td>
+      <td>{{ department.code }}</td>
+      <td>{{ department.hod.full_name|default:"—" }}</td>
+      <td>{% if department.is_active %}<span class="badge badge-soft">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+      <td class="text-end">
+        <a class="btn btn-sm btn-nhce-outline" href="{% url 'academics:department_edit' department.pk %}" title="Edit"><i class="bi bi-pencil"></i></a>
+        {% url 'academics:department_delete' department.pk as delete_url %}
+        {% include "academics/_delete_form.html" with delete_url=delete_url confirm_text="Delete this department?" %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="text-center text-muted py-4">No departments yet.</td></tr>
+  {% endfor %}
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Apply Medical Leave{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <h1 class="h3 page-title mb-0">Submit Medical Leave Request</h1>
+        <div class="text-muted small">Select an absent class session and submit your reason and certificate (PDF, JPG, PNG).</div>
+      </div>
+      <a href="{% url 'attendance:medical_leave_list' %}" class="btn btn-outline-secondary btn-sm">My Requests</a>
+    </div>
+
+    <!-- Select Absent Session -->
+    <div class="card mb-4">
+      <div class="card-header"><i class="bi bi-calendar-x text-danger me-1"></i> 1. Select Absent Class Session</div>
+      <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+          <div class="col-md-9">
+            <label class="form-label small fw-semibold">Absent Subject &amp; Date</label>
+            <select name="record" class="form-select" required>
+              <option value="">— Choose an absent class session —</option>
+              {% for rec in absent_records %}
+                <option value="{{ rec.pk }}" {% if selected_record and selected_record.pk == rec.pk %}selected{% endif %}>
+                  {{ rec.session.date|date:"d M Y" }} · {{ rec.session.subject.code }} — {{ rec.session.subject.name }} ({{ rec.session.session_label }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3 d-grid">
+            <button type="submit" class="btn btn-navy">Select Session</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    {% if selected_record %}
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span><i class="bi bi-file-medical text-primary me-1"></i> 2. Leave Details &amp; Certificate Upload</span>
+          <span class="badge badge-danger-soft">Absent on {{ selected_record.session.date|date:"d M Y" }}</span>
+        </div>
+        <div class="card-body p-4">
+          <div class="bg-light rounded-3 p-3 border small mb-3">
+            <div><strong>Subject:</strong> {{ selected_record.session.subject.code }} — {{ selected_record.session.subject.name }}</div>
+            <div><strong>Session:</strong> {{ selected_record.session.date|date:"l, d M Y" }} · {{ selected_record.session.session_label }}</div>
+            <div><strong>Certificate Deadline:</strong> Within {{ policy.certificate_deadline_days }} day(s) of request submission (PDF/JPG/PNG, max {{ policy.max_certificate_size_mb }} MB).</div>
+            {% if selected_record.session.is_locked and policy.route_exceptional_to_hod %}
+              <div class="text-warning-emphasis mt-1">
+                <i class="bi bi-diagram-3 me-1"></i>
+                <strong>Note:</strong> This session is past the 48-hour faculty window and will be routed to the <strong>Department HOD</strong> for exceptional review.
+              </div>
+            {% endif %}
+          </div>
+
+          <form method="post" enctype="multipart/form-data" data-loading-form>
+            {% csrf_token %}
+            <input type="hidden" name="record_id" value="{{ selected_record.pk }}">
+            {% for field in form %}
+              <div class="mb-3">
+                <label class="form-label small fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                {% for err in field.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+            {% endfor %}
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-cf" data-loading-text="Submitting...">
+                <i class="bi bi-send me-1"></i> Submit Medical Leave Request
+              </button>
+              <a href="{% url 'attendance:my_attendance' %}" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

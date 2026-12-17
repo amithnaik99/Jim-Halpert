@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}My Hostel{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">My Hostel</h1>
+    <p class="text-muted mb-0">Track your applications and complaints.</p>
+  </div>
+  <a href="{% url 'hostel:browse' %}" class="btn btn-nhce-outline"><i class="bi bi-house-heart"></i> Browse hostel</a>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header"><i class="bi bi-clipboard2-check"></i> My applications</div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>Building</th><th>Room</th><th>Type</th><th>Status</th><th>Applied on</th><th>Remarks</th></tr></thead>
+      <tbody>
+        {% for app in applications %}
+        <tr>
+          <td>{{ app.room.building.name }}</td>
+          <td class="fw-semibold">{{ app.room.room_number }}</td>
+          <td>{{ app.room.get_room_type_display }}</td>
+          <td>
+            {% if app.status == 'approved' %}<span class="badge text-bg-success">{{ app.get_status_display }}</span>
+            {% elif app.status == 'rejected' %}<span class="badge text-bg-danger">{{ app.get_status_display }}</span>
+            {% else %}<span class="badge text-bg-warning">{{ app.get_status_display }}</span>{% endif %}
+          </td>
+          <td class="text-muted small">{{ app.requested_at|date:"d M Y" }}</td>
+          <td class="text-muted small">{{ app.remarks|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4">You have not applied for a hostel room yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header"><i class="bi bi-exclamation-triangle"></i> Raise a complaint</div>
+  <div class="card-body">
+    <form method="post" action="{% url 'hostel:complain' %}" class="row g-3">
+      {% csrf_token %}
+      {% for field in complaint_form %}
+        <div class="col-md-6">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <div class="col-12">
+        <button class="btn btn-nhce" type="submit"><i class="bi bi-send"></i> Submit complaint</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><i class="bi bi-list-check"></i> My complaints</div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>Subject</th><th>Building</th><th>Status</th><th>Raised on</th><th>Resolved on</th></tr></thead>
+      <tbody>
+        {% for complaint in complaints %}
+        <tr>
+          <td class="fw-semibold">{{ complaint.subject }}</td>
+          <td class="text-muted small">{{ complaint.building.name|default:"—" }}</td>
+          <td>
+            {% if complaint.status == 'resolved' %}<span class="badge text-bg-success">{{ complaint.get_status_display }}</span>
+            {% elif complaint.status == 'in_progress' %}<span class="badge text-bg-info">{{ complaint.get_status_display }}</span>
+            {% else %}<span class="badge text-bg-warning">{{ complaint.get_status_display }}</span>{% endif %}
+          </td>
+          <td class="text-muted small">{{ complaint.created_at|date:"d M Y" }}</td>
+          <td class="text-muted small">{{ complaint.resolved_at|date:"d M Y"|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-4">You have no complaints on record.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

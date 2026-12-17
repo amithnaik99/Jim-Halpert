@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Assessment · Module {{ module.order }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <div class="card mb-4">
+      <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <span class="badge badge-navyish mb-1">{{ course.code }} · Module {{ module.order }}</span>
+          <h1 class="h4 page-title mb-0">{{ module.title }} — Assessment Test</h1>
+          <div class="small text-muted">
+            Attempt #{{ attempt.attempt_number }} of {{ module.max_attempts }} · Passing score: {{ module.passing_percentage }}%
+          </div>
+        </div>
+        <div class="text-end">
+          <div class="small text-muted text-uppercase fw-bold">Time Remaining</div>
+          <div class="h4 fw-bold text-danger mb-0" id="testTimerDisplay">--:--</div>
+        </div>
+      </div>
+    </div>
+
+    <form method="post" id="moduleTestForm" data-loading-form>
+      {% csrf_token %}
+      <input type="hidden" name="attempt_id" value="{{ attempt.pk }}">
+
+      <div class="d-grid gap-3 mb-4">
+        {% for q in questions %}
+          <div class="card">
+            <div class="card-body p-4">
+              <div class="fw-semibold mb-3">
+                <span class="badge badge-soft me-2">Q{{ forloop.counter }}</span>
+                {{ q.question_text }}
+              </div>
+              <div class="d-grid gap-2">
+                {% for opt_key, opt_text in q.option_pairs %}
+                  <label class="border rounded-3 p-2 px-3 d-flex align-items-center gap-2 bg-light" style="cursor:pointer;">
+                    <input type="radio" class="form-check-input mt-0" name="q_{{ q.id }}" value="{{ opt_key }}" required>
+                    <span class="small"><strong>{{ opt_key }}.</strong> {{ opt_text }}</span>
+                  </label>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center">
+        <a href="{% url 'courses:module_detail' course.pk module.pk %}" class="btn btn-outline-secondary">Pause &amp; Return</a>
+        <button type="submit" class="btn btn-cf btn-lg px-5" data-loading-text="Grading...">
+          <i class="bi bi-check2-circle me-1"></i> Submit Assessment
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let remaining = {{ seconds_remaining }};
+const timerEl = document.getElementById("testTimerDisplay");
+const testForm = document.getElementById("moduleTestForm");
+
+function updateTimer() {
+  if (!timerEl) return;
+  const mins = Math.floor(remaining / 60);
+  const secs = remaining % 60;
+  timerEl.textContent = String(mins).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+  if (remaining <= 0) {
+    if (testForm) {
+      // Remove required so auto-submit completes cleanly if timer expires
+      testForm.querySelectorAll("input[required]").forEach(i => i.removeAttribute("required"));
+      testForm.submit();
+    }
+    return;
+  }
+  remaining -= 1;
+  setTimeout(updateTimer, 1000);
+}
+updateTimer();
+</script>
+{% endblock %}

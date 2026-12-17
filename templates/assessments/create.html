@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}New practice test{% endblock %}
+{% block content %}
+<h1 class="h3 page-title mb-1">New practice test</h1>
+<p class="text-muted">Publish a practice test paper for {{ subject.code }} — {{ subject.name }}.</p>
+
+<div class="alert alert-info d-flex gap-2 align-items-start" role="alert">
+  <i class="bi bi-info-circle-fill"></i>
+  <div>
+    <strong>Practice tests are separate from official university examinations.</strong>
+    Marks awarded here are for internal practice only and never affect official results.
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form method="post" enctype="multipart/form-data" class="row g-3">
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="{% if field.name == 'is_published' %}col-12{% else %}col-md-6{% endif %}">
+          {% if field.name == 'is_published' %}
+            <div class="form-check mt-2">
+              {{ field }}
+              <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            </div>
+          {% else %}
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+          {% endif %}
+          {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      {% for error in form.non_field_errors %}<div class="col-12 text-danger small">{{ error }}</div>{% endfor %}
+      <div class="col-12 d-flex gap-2">
+        <button class="btn btn-nhce" type="submit"><i class="bi bi-check2"></i> Publish practice test</button>
+        <a class="btn btn-outline-secondary" href="{% url 'assessments:subject' subject.pk %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

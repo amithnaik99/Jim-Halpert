@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Campus QR Sheet{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 page-title mb-0">Campus QR Sheet</h1>
+  <button class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+</div>
+<p class="text-muted">Print and place these QR codes at the corresponding campus locations. Scanning opens the location page without login.</p>
+<div class="row g-3">
+  {% for location in locations %}
+    <div class="col-md-4 col-lg-3">
+      <div class="card text-center h-100">
+        <div class="card-body">
+          <img src="{% url 'campus:qr_image' location.qr_token %}" alt="QR" class="img-fluid mb-2" style="max-width:160px">
+          <div class="fw-semibold">{{ location.name }}</div>
+          <div class="small text-muted">{{ location.get_category_display }}</div>
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="col-12"><div class="alert alert-info">No active campus locations.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

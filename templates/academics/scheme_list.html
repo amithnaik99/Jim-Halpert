@@ -1,0 +1,20 @@
+{% extends "academics/_list_base.html" %}
+{% block list_actions %}<a href="{% url 'academics:scheme_create' %}" class="btn btn-nhce btn-sm"><i class="bi bi-plus-lg"></i> Add scheme</a>{% endblock %}
+{% block list_head %}<th>Name</th><th>Regulation code</th><th>Effective from</th><th>Status</th>{% endblock %}
+{% block list_rows %}
+  {% for scheme in objects %}
+    <tr>
+      <td class="fw-semibold">{{ scheme.name }}</td>
+      <td>{{ scheme.regulation_code|default:"—" }}</td>
+      <td>{{ scheme.effective_from_year|default:"—" }}</td>
+      <td>{% if scheme.is_active %}<span class="badge badge-soft">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+      <td class="text-end">
+        <a class="btn btn-sm btn-nhce-outline" href="{% url 'academics:scheme_edit' scheme.pk %}" title="Edit"><i class="bi bi-pencil"></i></a>
+        {% url 'academics:scheme_delete' scheme.pk as delete_url %}
+        {% include "academics/_delete_form.html" with delete_url=delete_url confirm_text="Delete this academic scheme?" %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="text-center text-muted py-4">No academic schemes yet.</td></tr>
+  {% endfor %}
+{% endblock %}

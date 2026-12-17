@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Record Offline Payment{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="{% url 'fees:manage' %}">Fees</a></li>
+  <li class="breadcrumb-item active">Record offline payment</li>
+</ol></nav>
+
+<h1 class="h3 page-title mb-3">Record Offline Payment</h1>
+
+<div class="card">
+  <div class="card-body">
+    <form method="post" class="row g-3">
+      {% csrf_token %}
+      <div class="col-12">
+        <label class="form-label" for="{{ form.student.id_for_label }}">Student</label>
+        {{ form.student }}
+        {% for error in form.student.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="{{ form.amount.id_for_label }}">Amount (₹)</label>
+        {{ form.amount }}
+        {% for error in form.amount.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="{{ form.method.id_for_label }}">Method</label>
+        {{ form.method }}
+        {% for error in form.method.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="{{ form.notes.id_for_label }}">Notes</label>
+        {{ form.notes }}
+        {% for error in form.notes.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      {% for error in form.non_field_errors %}<div class="col-12 text-danger small">{{ error }}</div>{% endfor %}
+      <div class="col-12 d-flex gap-2">
+        <button class="btn btn-nhce" type="submit"><i class="bi bi-check2"></i> Record payment</button>
+        <a class="btn btn-outline-secondary" href="{% url 'fees:manage' %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

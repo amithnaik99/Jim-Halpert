@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Get Help Information{% endblock %}
+{% block content %}
+<h1 class="h3 page-title mb-3">General Inquiry / Get Help</h1>
+<div class="card">
+  <div class="card-body">
+    <form method="post">
+      {% csrf_token %}
+      <div class="row g-3">
+        {% for field in form %}
+          <div class="col-md-6">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+      <button class="btn btn-nhce mt-3" type="submit"><i class="bi bi-check2"></i> Save</button>
+      <a class="btn btn-outline-secondary mt-3" href="{% url 'core:get_help' %}" target="_blank">Preview public page</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

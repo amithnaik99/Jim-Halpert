@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">Notifications</h1>
+    <p class="text-muted mb-0">Announcements relevant to you, newest first.</p>
+  </div>
+  {% if user.is_admin_staff or user.is_teacher %}
+    <a href="{% url 'notifications:create' %}" class="btn btn-nhce"><i class="bi bi-megaphone"></i> Publish notice</a>
+  {% endif %}
+</div>
+
+<div class="card">
+  <ul class="list-group list-group-flush">
+    {% for n in notifications %}
+      <li class="list-group-item {% if n.is_emergency %}notice-emergency{% endif %}">
+        <div class="d-flex justify-content-between gap-2">
+          <div>
+            <span class="badge badge-soft">{{ n.get_category_display }}</span>
+            <span class="badge badge-navyish">{{ n.get_audience_display }}</span>
+            {% if n.id not in read_ids %}
+              <span class="badge text-bg-info">New</span>
+            {% else %}
+              <span class="badge text-bg-secondary">Read</span>
+            {% endif %}
+            {% if n.is_emergency %}<span class="badge text-bg-danger">Emergency</span>{% endif %}
+            <div class="fw-semibold mt-1">{{ n.title }}</div>
+            <div class="small text-muted">{{ n.message|linebreaksbr }}</div>
+            {% if n.programme or n.department or n.semester or n.section %}
+              <div class="small text-muted mt-1">
+                <i class="bi bi-funnel"></i>
+                {% if n.programme %}{{ n.programme.code }}{% endif %}
+                {% if n.department %} · {{ n.department.code }}{% endif %}
+                {% if n.semester %} · {{ n.semester }}{% endif %}
+                {% if n.section %} · Sec {{ n.section.name }}{% endif %}
+              </div>
+            {% endif %}
+          </div>
+          <div class="text-end text-nowrap">
+            <div class="text-muted small">{{ n.created_at|date:"d M Y" }}</div>
+            {% if n.id not in read_ids %}
+              <form method="post" action="{% url 'notifications:mark_read' n.pk %}" class="mt-2">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-nhce-outline"><i class="bi bi-check2"></i> Mark read</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      </li>
+    {% empty %}
+      <li class="list-group-item text-center text-muted py-5">No notifications right now.</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

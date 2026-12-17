@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Payment Receipt · {{ payment.transaction_id }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+      <h1 class="h3 page-title mb-0">Payment Receipt</h1>
+      <div class="d-flex gap-2">
+        <button class="btn btn-outline-secondary btn-sm" onclick="window.print()"><i class="bi bi-printer me-1"></i> Print Receipt</button>
+        <a href="{% url 'courses:learn' payment.course.pk %}" class="btn btn-cf btn-sm"><i class="bi bi-play-circle me-1"></i> Start Course</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+          <div>
+            <div class="fw-bold fs-5">CampusFlow · {{ institution_name }}</div>
+            <div class="small text-muted">Simulated Course Enrolment Payment Receipt</div>
+          </div>
+          <span class="badge {% if payment.status == 'success' %}badge-success-soft{% else %}badge-danger-soft{% endif %} fs-6">
+            {{ payment.get_status_display }}
+          </span>
+        </div>
+
+        <div class="row g-3 small mb-4">
+          <div class="col-6">
+            <div class="text-muted">Receipt Number</div>
+            <div class="fw-bold">{{ payment.receipt_number }}</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Transaction ID</div>
+            <div class="fw-bold">{{ payment.transaction_id }}</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Student Name &amp; USN</div>
+            <div class="fw-semibold">{{ payment.student.full_name }} ({{ payment.student.usn }})</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Payment Date</div>
+            <div class="fw-semibold">{{ payment.paid_at|default:payment.created_at|date:"d M Y, H:i" }}</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Payment Method</div>
+            <div class="fw-semibold">{{ payment.get_payment_method_display }}</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Reference Note</div>
+            <div class="fw-semibold">{{ payment.payment_note|default:"Simulated Payment" }}</div>
+          </div>
+        </div>
+
+        <div class="border rounded-3 p-3 bg-light d-flex justify-content-between align-items-center">
+          <div>
+            <div class="small text-muted">Course Enrolled</div>
+            <div class="fw-bold">{{ payment.course.code }} — {{ payment.course.title }}</div>
+          </div>
+          <div class="h4 fw-bold text-success mb-0">₹{{ payment.amount }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

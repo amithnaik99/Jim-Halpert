@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Module {{ module.order }} · {{ module.title }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <div class="small text-muted mb-1">
+      <a href="{% url 'courses:learn' course.pk %}">{{ course.code }} Roadmap</a> / Module {{ module.order }}
+    </div>
+    <h1 class="h3 page-title mb-0">{{ module.title }}</h1>
+  </div>
+  <a href="{% url 'courses:learn' course.pk %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Back to Course</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <!-- Step 1: Learning Material & Resources -->
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-book text-primary me-1"></i> Step 1: Learning Material &amp; Resources</span>
+        {% if material_completed %}
+          <span class="badge badge-success-soft"><i class="bi bi-check-circle me-1"></i>Material Completed</span>
+        {% else %}
+          <span class="badge badge-warning-soft">Required Before Assessment</span>
+        {% endif %}
+      </div>
+      <div class="card-body p-4">
+        {% if module.description %}
+          <p class="text-muted mb-3">{{ module.description }}</p>
+        {% endif %}
+
+        {% if module.material_content %}
+          <div class="bg-light rounded-3 p-3 border mb-4" style="white-space: pre-line;">{{ module.material_content }}</div>
+        {% endif %}
+
+        <h2 class="h6 fw-bold text-uppercase text-muted mb-2">Videos &amp; Study Documents</h2>
+        <ul class="list-group list-group-flush border rounded-3 mb-4">
+          {% for res in module.resources.all %}
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              <div>
+                <span class="badge badge-soft me-2">{{ res.get_resource_type_display }}</span>
+                <span class="fw-medium">{{ res.title }}</span>
+              </div>
+              {% if res.file %}
+                <a href="{{ res.file.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-cf-outline"><i class="bi bi-download me-1"></i>Open File</a>
+              {% elif res.url %}
+                <a href="{{ res.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-cf-outline"><i class="bi bi-box-arrow-up-right me-1"></i>Open Resource</a>
+              {% endif %}
+            </li>
+          {% empty %}
+            <li class="list-group-item text-muted small">Read the lesson notes above before proceeding to the assessment.</li>
+          {% endfor %}
+        </ul>
+
+        {% if not material_completed %}
+          <form method="post" action="{% url 'courses:complete_material' course.pk module.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-cf"><i class="bi bi-check2-square me-1"></i> Complete Learning Material &amp; Unlock Test</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Past Assessment Attempts -->
+    {% if attempts %}
+      <div class="card">
+        <div class="card-header"><i class="bi bi-clock-history me-1"></i> Your Assessment Attempts</div>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0 small">
+            <thead>
+              <tr>
+                <th>Attempt</th>
+                <th>Submitted</th>
+                <th>Score</th>
+                <th>Status</th>
+                <th class="text-end">Review</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for att in attempts %}
+                <tr>
+                  <td class="fw-semibold">#{{ att.attempt_number }}</td>
+                  <td class="text-muted">{{ att.submitted_at|date:"d M Y, H:i" }}</td>
+                  <td class="fw-bold">{{ att.score_percentage }}% ({{ att.correct_count }}/{{ att.total_questions }})</td>
+                  <td>
+                    {% if att.passed %}
+                      <span class="badge badge-success-soft">Passed</span>
+                    {% elif att.timed_out %}
+                      <span class="badge badge-danger-soft">Timed Out</span>
+                    {% else %}
+                      <span class="badge badge-danger-soft">Failed</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end">
+                    <a href="{% url 'courses:attempt_result' course.pk module.pk att.pk %}" class="btn btn-sm btn-outline-secondary">View Result</a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Step 2: Module Assessment Card -->
+  <div class="col-lg-4">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-clipboard2-check text-primary me-1"></i> Step 2: Module Assessment</div>
+      <div class="card-body p-4">
+        <div class="small mb-3">
+          <div class="d-flex justify-content-between mb-1"><span class="text-muted">Passing Score</span><strong>{{ module.passing_percentage }}%</strong></div>
+          <div class="d-flex justify-content-between mb-1"><span class="text-muted">Time Limit</span><strong>{{ module.time_limit_minutes }} minutes</strong></div>
+          <div class="d-flex justify-content-between mb-1"><span class="text-muted">Attempts Used</span><strong>{{ attempts_used }} / {{ module.max_attempts }}</strong></div>
+          <div class="d-flex justify-content-between"><span class="text-muted">Question Bank</span><strong>{{ question_bank_count }} questions</strong></div>
+        </div>
+
+        {% if is_passed %}
+          <div class="alert alert-success small mb-3">
+            <i class="bi bi-check-circle-fill me-1"></i> Module passed! Best score: <strong>{{ progress.best_score }}%</strong>. Next module is unlocked.
+          </div>
+          <a href="{% url 'courses:learn' course.pk %}" class="btn btn-outline-success w-100">Continue Course Roadmap</a>
+        {% elif not material_completed %}
+          <div class="alert alert-warning small mb-0">
+            <i class="bi bi-lock me-1"></i> Complete Step 1 (Learning Material) on the left to unlock this assessment test.
+          </div>
+        {% elif attempts_remaining <= 0 %}
+          <div class="alert alert-danger small mb-0">
+            Maximum attempts ({{ module.max_attempts }}) reached. Contact your course instructor for assistance.
+          </div>
+        {% elif question_bank_count == 0 %}
+          <div class="alert alert-secondary small mb-0">Assessment questions are being prepared by the instructor.</div>
+        {% else %}
+          <a href="{% url 'courses:module_test' course.pk module.pk %}" class="btn btn-cf w-100 py-2">
+            <i class="bi bi-pencil-square me-1"></i> Start Assessment Test
+          </a>
+          <div class="form-text mt-2">Questions are randomized from the bank. Correct answers are hidden until submission.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

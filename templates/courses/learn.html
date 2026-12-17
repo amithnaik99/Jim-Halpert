@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Learn · {{ course.title }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <div class="small text-muted mb-1">
+      <a href="{% url 'courses:my_courses' %}">My Courses</a> / {{ course.code }}
+    </div>
+    <h1 class="h3 page-title mb-0">{{ course.title }}</h1>
+    <div class="small text-muted">
+      Instructor: {{ course.instructor_name }}{% if course.subject %} · Subject: {{ course.subject.code }}{% endif %}
+    </div>
+  </div>
+  <a href="{% url 'courses:detail' course.pk %}" class="btn btn-outline-secondary btn-sm">Course Overview</a>
+</div>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <div class="row align-items-center g-3">
+      <div class="col-md-8">
+        <div class="d-flex justify-content-between small fw-semibold mb-1">
+          <span>Sequential Course Progress</span>
+          <span>{{ completed_count }} of {{ total_count }} modules passed ({{ percentage }}%)</span>
+        </div>
+        <div class="progress" style="height:12px;">
+          <div class="progress-bar {% if is_completed %}bg-success{% else %}bg-primary{% endif %}" style="width: {{ percentage }}%;"></div>
+        </div>
+      </div>
+      <div class="col-md-4 text-md-end">
+        {% if is_completed %}
+          <span class="badge badge-success-soft px-3 py-2 fs-6">
+            <i class="bi bi-award-fill me-1"></i> COMPLETED{% if completed_at %} · {{ completed_at|date:"d M Y" }}{% endif %}
+          </span>
+        {% else %}
+          <span class="badge badge-soft px-3 py-2">{{ pending_count }} module(s) remaining</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="mt-3 pt-3 border-top small d-flex flex-wrap justify-content-between align-items-center gap-2">
+      {% if milestone.awarded %}
+        <span class="text-warning-emphasis fw-semibold">
+          <i class="bi bi-lightning-fill text-warning me-1"></i>
+          Fast Starter Badge Awarded ({{ milestone.milestone.progress_at_award }}% within 7 days)
+        </span>
+      {% elif milestone.expired %}
+        <span class="text-muted">7-day Fast Starter window ended. Pass all remaining module assessments to complete the course.</span>
+      {% else %}
+        <span class="text-primary">
+          <i class="bi bi-lightning-charge me-1"></i>
+          7-Day Goal: Reach 20% progress ({{ milestone.needed }}% more needed within {{ milestone.days_left }} day(s)) to earn the Fast Starter badge.
+        </span>
+      {% endif %}
+      <span class="text-muted">Pass each module test to unlock the next module.</span>
+    </div>
+  </div>
+</div>
+
+<div class="d-grid gap-3">
+  {% for row in module_rows %}
+    {% with mod=row.module %}
+    <div class="card {% if row.is_passed %}border-success-subtle{% elif not row.is_unlocked %}bg-light opacity-75{% endif %}">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div class="flex-grow-1">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <span class="badge badge-navyish">Module {{ row.index }}</span>
+              {% if row.is_passed %}
+                <span class="badge badge-success-soft"><i class="bi bi-check-circle-fill me-1"></i>Passed ({{ row.best_score }}%)</span>
+              {% elif row.is_unlocked %}
+                <span class="badge badge-soft"><i class="bi bi-unlock me-1"></i>Unlocked</span>
+                {% if row.material_completed %}
+                  <span class="badge badge-teal-soft">Material Completed · Ready for Test</span>
+                {% else %}
+                  <span class="badge badge-warning-soft">Step 1: Complete Material</span>
+                {% endif %}
+              {% else %}
+                <span class="badge bg-secondary-subtle text-secondary"><i class="bi bi-lock-fill me-1"></i>Locked</span>
+              {% endif %}
+              <span class="small text-muted">{{ mod.estimated_minutes }} min · Pass: {{ mod.passing_percentage }}%</span>
+            </div>
+
+            <h2 class="h5 fw-bold mb-1">{{ mod.title }}</h2>
+            {% if mod.description %}<p class="small text-muted mb-0">{{ mod.description }}</p>{% endif %}
+          </div>
+
+          <div class="flex-shrink-0">
+            {% if row.is_unlocked %}
+              <a href="{% url 'courses:module_detail' course.pk mod.pk %}" class="btn btn-sm {% if row.is_passed %}btn-outline-success{% else %}btn-cf{% endif %}">
+                {% if row.is_passed %}
+                  Review Module
+                {% elif row.material_completed %}
+                  Take Assessment ({{ row.attempts_remaining }} left)
+                {% else %}
+                  Start Learning →
+                {% endif %}
+              </a>
+            {% else %}
+              <button class="btn btn-sm btn-outline-secondary" disabled>
+                <i class="bi bi-lock-fill me-1"></i> Pass Module {{ row.index|add:"-1" }} First
+              </button>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endwith %}
+  {% empty %}
+    <div class="card">
+      <div class="empty-state">
+        <i class="bi bi-layers"></i>
+        <div>No modules have been published for this course yet.</div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}{{ subject.code }} Practice Tests{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-1">Practice tests</h1>
+    <div class="text-muted small">
+      <span class="badge badge-navyish">{{ subject.code }}</span>
+      {{ subject.name }} · {{ subject.semester }}
+    </div>
+  </div>
+  {% if user.is_teacher or user.is_admin_staff %}
+    <a class="btn btn-nhce" href="{% url 'assessments:create' subject.pk %}"><i class="bi bi-plus-lg"></i> New practice test</a>
+  {% endif %}
+</div>
+
+<div class="alert alert-info d-flex gap-2 align-items-start" role="alert">
+  <i class="bi bi-info-circle-fill"></i>
+  <div>
+    <strong>Practice tests are not university exams.</strong>
+    Marks shown here are for internal practice and self-assessment only. They are
+    <strong>separate from official university examination results</strong> and are not part of your academic record.
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Practice test</th>
+          <th>Max marks</th>
+          <th>Due</th>
+          {% if user.is_student %}<th>My submission</th>{% endif %}
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in test_rows %}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{ row.test.title }}</div>
+              {% if row.test.description %}<div class="small text-muted">{{ row.test.description }}</div>{% endif %}
+              {% if row.test.published_by %}<div class="small text-muted">By {{ row.test.published_by.full_name }}</div>{% endif %}
+            </td>
+            <td>{{ row.test.max_marks }}</td>
+            <td class="small text-muted">{{ row.test.due_date|date:"d M Y, H:i"|default:"—" }}</td>
+            {% if user.is_student %}
+              <td>
+                {% if row.submission %}
+                  <span class="badge text-bg-secondary">{{ row.submission.get_status_display }}</span>
+                  {% if row.submission.status == 'reviewed' %}
+                    <div class="small text-muted mt-1">{{ row.submission.marks_awarded }}/{{ row.test.max_marks }} marks</div>
+                  {% endif %}
+                {% else %}
+                  <span class="badge badge-soft">Not submitted</span>
+                {% endif %}
+              </td>
+            {% endif %}
+            <td class="text-end">
+              <div class="d-inline-flex gap-2">
+                <a class="btn btn-sm btn-nhce-outline" href="{{ row.test.paper_file.url }}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> Paper</a>
+                {% if user.is_student %}
+                  <a class="btn btn-sm btn-navy" href="{% url 'assessments:test_detail' row.test.pk %}">Open</a>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-center text-muted py-4">No practice tests published for this subject yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="mt-3 d-flex gap-2">
+  <a class="btn btn-outline-secondary" href="{% url 'materials:subject' subject.pk %}"><i class="bi bi-journal-text"></i> Study materials</a>
+  <a class="btn btn-outline-secondary" href="{% url 'dashboard:home' %}">Back to dashboard</a>
+</div>
+{% endblock %}

@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Attendance Analytics & Shortage Reports{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">Attendance Analytics &amp; Shortage Reports</h1>
+    <div class="text-muted small">Institution-wide attendance monitoring and 75% compliance tracking.</div>
+  </div>
+  <a href="{% url 'attendance:admin_shortage_csv' %}?programme={{ selected.programme }}&semester={{ selected.semester }}&subject={{ selected.subject }}"
+     class="btn btn-cf-outline">
+    <i class="bi bi-download me-1"></i> Export Shortage CSV
+  </a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="stat-card p-3"><div class="stat-label">Overall Attendance Rate</div><div class="stat-value text-primary">{{ overall_rate }}%</div></div></div>
+  <div class="col-6 col-lg-3"><div class="stat-card p-3"><div class="stat-label">Sessions Conducted</div><div class="stat-value">{{ total_sessions }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="stat-card p-3"><div class="stat-label">Student Marks Logged</div><div class="stat-value">{{ total_records }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="stat-card p-3"><div class="stat-label">Students with &lt;75% Alert</div><div class="stat-value text-danger">{{ shortage_student_count }}</div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-bar-chart me-1"></i> Attendance Rate by Programme (%)</div>
+      <div class="card-body"><canvas id="progAttChart" height="120"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-pie-chart me-1"></i> Status Breakdown</div>
+      <div class="card-body d-flex align-items-center justify-content-center">
+        <canvas id="distAttChart" height="190"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<form method="get" class="card card-body mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Programme</label>
+      <select name="programme" class="form-select form-select-sm">
+        <option value="">All programmes</option>
+        {% for p in programmes %}
+          <option value="{{ p.pk }}" {% if selected.programme == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.code }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Semester</label>
+      <select name="semester" class="form-select form-select-sm">
+        <option value="">All semesters</option>
+        {% for s in semesters %}
+          <option value="{{ s.pk }}" {% if selected.semester == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.programme.code }} · Sem {{ s.number }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Subject</label>
+      <select name="subject" class="form-select form-select-sm">
+        <option value="">All subjects</option>
+        {% for sub in subjects %}
+          <option value="{{ sub.pk }}" {% if selected.subject == sub.pk|stringformat:"s" %}selected{% endif %}>{{ sub.code }} — {{ sub.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-1 d-grid">
+      <button type="submit" class="btn btn-sm btn-navy">Filter</button>
+    </div>
+  </div>
+</form>
+
+<div class="card">
+  <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span><i class="bi bi-exclamation-triangle text-warning me-1"></i> Attendance Shortage Report (&lt; 75%)</span>
+    <input type="text" class="form-control form-control-sm" style="max-width:250px;" placeholder="Search student or subject..." data-filter-input="#shortageTable">
+  </div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0" id="shortageTable">
+      <thead>
+        <tr>
+          <th>USN</th>
+          <th>Student</th>
+          <th>Class</th>
+          <th>Subject</th>
+          <th>Attended / Total</th>
+          <th>%</th>
+          <th>Recovery Needed</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in shortage_rows %}
+          <tr data-filter-row>
+            <td><span class="badge badge-navyish">{{ row.student.usn }}</span></td>
+            <td class="fw-medium">{{ row.student.full_name }}</td>
+            <td class="small text-muted">{{ row.student.programme.code|default:"—" }} · Sem {{ row.student.semester.number|default:"—" }} {{ row.student.section.name|default:"" }}</td>
+            <td><span class="badge bg-light text-dark border">{{ row.subject.code }}</span> {{ row.subject.name }}</td>
+            <td class="text-nowrap">{{ row.attended }} / {{ row.total }}</td>
+            <td><span class="badge badge-danger-soft">{{ row.percentage_display }}</span></td>
+            <td class="small">
+              {% if row.is_recoverable %}
+                <strong>{{ row.classes_needed }}</strong> consecutive classes
+              {% else %}
+                <span class="text-danger fw-semibold">Critical ({{ row.classes_needed }} needed / {{ row.remaining_planned }} left)</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" class="empty-state">
+              <i class="bi bi-check2-circle text-success"></i>
+              <div class="fw-semibold text-dark">No attendance shortages found</div>
+              <div class="small">All students in this view are at or above 75%.</div>
+            </td>
+          </tr>
+        {% endfor %}
+        <tr data-filter-empty style="display:none;"><td colspan="7" class="text-center text-muted py-3">No matching shortage entries.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const pCtx = document.getElementById("progAttChart");
+if (pCtx) {
+  new Chart(pCtx, {
+    type: "bar",
+    data: {
+      labels: {{ prog_labels_json|safe }},
+      datasets: [{
+        label: "Attendance %",
+        data: {{ prog_rates_json|safe }},
+        backgroundColor: "#4f46e5",
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      scales: { y: { beginAtZero: true, max: 100 } },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+const dCtx = document.getElementById("distAttChart");
+if (dCtx) {
+  new Chart(dCtx, {
+    type: "doughnut",
+    data: {
+      labels: ["Present", "On Duty", "Absent"],
+      datasets: [{
+        data: {{ dist_counts_json|safe }},
+        backgroundColor: ["#059669", "#0d9488", "#dc2626"]
+      }]
+    },
+    options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+  });
+}
+</script>
+{% endblock %}

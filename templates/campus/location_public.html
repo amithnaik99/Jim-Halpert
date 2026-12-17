@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ location.name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'core:explore_campus' %}">Explore Campus</a></li>
+    <li class="breadcrumb-item active">{{ location.name }}</li>
+  </ol>
+</nav>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card">
+      {% if location.photo %}<img src="{{ location.photo.url }}" class="card-img-top" style="max-height:280px;object-fit:cover" alt="{{ location.name }}">{% endif %}
+      <div class="card-body">
+        <span class="badge badge-navyish mb-2">{{ location.get_category_display }}</span>
+        <h1 class="h4">{{ location.name }}</h1>
+        {% if location.description %}<p>{{ location.description }}</p>{% endif %}
+        <dl class="row mb-0">
+          {% if location.building %}<dt class="col-sm-4">Building</dt><dd class="col-sm-8">{{ location.building }}</dd>{% endif %}
+          {% if location.floor %}<dt class="col-sm-4">Floor</dt><dd class="col-sm-8">{{ location.floor }}</dd>{% endif %}
+          {% if location.room_number %}<dt class="col-sm-4">Room</dt><dd class="col-sm-8">{{ location.room_number }}</dd>{% endif %}
+          {% if location.contact %}<dt class="col-sm-4">Contact</dt><dd class="col-sm-8">{{ location.contact }}</dd>{% endif %}
+          {% if location.directions %}<dt class="col-sm-4">Directions</dt><dd class="col-sm-8">{{ location.directions|linebreaksbr }}</dd>{% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-body text-center">
+        <h2 class="h6 text-uppercase text-muted">Location QR code</h2>
+        <img src="{% url 'campus:qr_image' location.qr_token %}" alt="QR code for {{ location.name }}" class="img-fluid" style="max-width:220px">
+        <p class="small text-muted mb-0 mt-2">Show this code to open the location page on any phone.</p>
+      </div>
+    </div>
+    {% if location.google_maps_link %}
+      <a class="btn btn-outline-secondary w-100 mb-2" target="_blank" href="{{ location.google_maps_link }}">
+        <i class="bi bi-map"></i> Open in Google Maps
+      </a>
+    {% endif %}
+    <div class="alert alert-warning small mb-0">
+      <i class="bi bi-info-circle"></i> Directions are provided by the administration and are not live GPS navigation.
+    </div>
+  </div>
+</div>
+{% endblock %}

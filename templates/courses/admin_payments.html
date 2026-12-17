@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Course Payment Transactions{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">Simulated Course Payment Transactions</h1>
+    <div class="text-muted small">Track demonstration checkout transactions, receipts, and failed/cancelled attempts.</div>
+  </div>
+  <a href="{% url 'courses:manage' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Manage Courses</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-4"><div class="stat-card p-3"><div class="stat-label">Simulated Revenue</div><div class="stat-value text-success">₹{{ total_revenue }}</div></div></div>
+  <div class="col-4"><div class="stat-card p-3"><div class="stat-label">Successful Payments</div><div class="stat-value text-primary">{{ success_count }}</div></div></div>
+  <div class="col-4"><div class="stat-card p-3"><div class="stat-label">Failed / Cancelled</div><div class="stat-value text-danger">{{ failed_count }}</div></div></div>
+</div>
+
+<form method="get" class="card card-body mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Status</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All Statuses</option>
+        {% for val, label in status_choices %}
+          <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-sm btn-navy">Filter</button>
+    </div>
+  </div>
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th>Transaction ID</th>
+          <th>Student</th>
+          <th>Course</th>
+          <th>Amount</th>
+          <th>Method</th>
+          <th>Status</th>
+          <th>Timestamp</th>
+          <th class="text-end">Receipt</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in payments %}
+          <tr>
+            <td class="fw-semibold">{{ p.transaction_id }}</td>
+            <td><strong>{{ p.student.usn }}</strong> · {{ p.student.full_name }}</td>
+            <td><span class="badge badge-navyish">{{ p.course.code }}</span> {{ p.course.title }}</td>
+            <td class="fw-bold">₹{{ p.amount }}</td>
+            <td>{{ p.get_payment_method_display }}</td>
+            <td>
+              {% if p.status == 'success' %}
+                <span class="badge badge-success-soft">Success</span>
+              {% else %}
+                <span class="badge badge-danger-soft">{{ p.get_status_display }}</span>
+              {% endif %}
+            </td>
+            <td class="text-muted">{{ p.created_at|date:"d M Y, H:i" }}</td>
+            <td class="text-end">
+              {% if p.status == 'success' %}
+                <a href="{% url 'courses:payment_receipt' p.pk %}" class="btn btn-sm btn-cf-outline">Receipt</a>
+              {% else %}
+                <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="text-center text-muted py-4">No course payment transactions recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

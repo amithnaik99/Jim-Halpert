@@ -1,0 +1,4 @@
+<form method="post" action="{{ delete_url }}" class="d-inline" data-confirm="{{ confirm_text|default:'Delete this record?' }}">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+</form>

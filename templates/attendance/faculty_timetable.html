@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Teaching Timetable{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h3 page-title mb-0">My Teaching Timetable</h1>
+    <div class="text-muted small">{{ teacher.full_name }} · {{ teacher.department|default:"Faculty" }}</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'attendance:mark_attendance' %}" class="btn btn-cf"><i class="bi bi-check2-square"></i> Mark Attendance</a>
+    <a href="{% url 'attendance:attendance_history' %}" class="btn btn-outline-secondary"><i class="bi bi-clock-history"></i> History</a>
+  </div>
+</div>
+
+<!-- Today's Teaching Classes -->
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-calendar-event text-primary me-1"></i> Today's Classes ({{ today|date:"l, d M Y" }})</span>
+    <span class="badge badge-soft">{{ today_schedule|length }} scheduled</span>
+  </div>
+  <div class="card-body">
+    {% if today_schedule %}
+      <div class="row g-3">
+        {% for item in today_schedule %}
+          <div class="col-md-6 col-xl-4">
+            <div class="cf-slot-card h-100 d-flex flex-column justify-content-between">
+              <div>
+                <div class="d-flex justify-content-between align-items-start mb-1">
+                  <span class="badge badge-navyish">{{ item.slot.subject.code }} · Sec {{ item.slot.section.name }}</span>
+                  {% if item.is_marked %}
+                    <span class="badge badge-success-soft"><i class="bi bi-check2-all"></i> Marked</span>
+                  {% else %}
+                    <span class="badge badge-warning-soft">Pending</span>
+                  {% endif %}
+                </div>
+                <div class="fw-semibold">{{ item.slot.subject.name }}</div>
+                <div class="small text-muted mt-1">
+                  <i class="bi bi-clock me-1"></i>{{ item.slot.time_range_label }} ·
+                  <i class="bi bi-geo-alt me-1"></i>{{ item.slot.classroom }}
+                </div>
+                <div class="small text-muted">{{ item.slot.programme.code }} · {{ item.slot.semester }}</div>
+              </div>
+              <div class="mt-3 pt-2 border-top d-flex gap-2">
+                {% if item.is_marked %}
+                  <a href="{% url 'attendance:session_detail' item.session.pk %}" class="btn btn-sm btn-outline-secondary flex-grow-1">View / Edit</a>
+                {% else %}
+                  <a href="{% url 'attendance:mark_attendance' %}?slot={{ item.slot.pk }}" class="btn btn-sm btn-cf flex-grow-1">Mark Attendance</a>
+                {% endif %}
+                <a href="{% url 'materials:subject' item.slot.subject.pk %}" class="btn btn-sm btn-light border">Materials</a>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state py-4">
+        <i class="bi bi-calendar2-check"></i>
+        <div class="fw-semibold text-dark">No scheduled classes today</div>
+        <div class="small">You can still mark attendance for any of your assigned classes anytime.</div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Weekly Schedule -->
+<div class="card">
+  <div class="card-header"><i class="bi bi-calendar-week me-1"></i> Weekly Teaching Schedule</div>
+  <div class="card-body">
+    <div class="row g-3">
+      {% for day_val, day_data in weekly_grid.items %}
+        <div class="col-md-6 col-lg-4">
+          <div class="border rounded-3 p-3 h-100 {% if day_val == today_weekday %}border-primary bg-light{% endif %}">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h2 class="h6 fw-bold mb-0">{{ day_data.label }}</h2>
+              {% if day_val == today_weekday %}<span class="badge badge-soft">Today</span>{% endif %}
+            </div>
+            {% for slot in day_data.slots %}
+              <div class="cf-slot-card mb-2">
+                <div class="d-flex justify-content-between small fw-semibold">
+                  <span>{{ slot.subject.code }} (Sec {{ slot.section.name }})</span>
+                  <span class="text-muted">{{ slot.start_time|time:"H:i" }}–{{ slot.end_time|time:"H:i" }}</span>
+                </div>
+                <div class="small text-truncate">{{ slot.subject.name }}</div>
+                <div class="d-flex justify-content-between align-items-center mt-1">
+                  <span class="text-muted" style="font-size:.75rem;">{{ slot.classroom }} · {{ slot.programme.code }}</span>
+                  <a href="{% url 'attendance:mark_attendance' %}?slot={{ slot.pk }}" class="small fw-semibold">Mark →</a>
+                </div>
+              </div>
+            {% empty %}
+              <div class="small text-muted py-2">No classes</div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
